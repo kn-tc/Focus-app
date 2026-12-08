@@ -1,5 +1,6 @@
 import React from 'react';
 import { Minus, Square, X, PanelBottomClose, Sparkles } from 'lucide-react';
+import { useT } from '../core/i18n';
 import type { WindowControlAction } from '../core/types';
 import { isElectronRuntime } from '../core/platformBridge';
 
@@ -8,6 +9,7 @@ interface CustomTitleBarProps {
 }
 
 export const CustomTitleBar: React.FC<CustomTitleBarProps> = ({ subtitle }) => {
+  const { t } = useT();
   const isDesktop = isElectronRuntime();
   const handleControl = (action: WindowControlAction) => {
     window.focusApi?.windowControl(action);
@@ -34,8 +36,8 @@ export const CustomTitleBar: React.FC<CustomTitleBarProps> = ({ subtitle }) => {
           <button
             type="button"
             onClick={() => handleControl('hideToTray')}
-            title="Hide to System Tray"
-            aria-label="Hide to System Tray"
+            title={t.hideToTray}
+            aria-label={t.hideToTray}
             className="flex h-6 w-6 items-center justify-center rounded-full text-mocha transition-colors hover:bg-oak/60 hover:text-espresso"
           >
             <PanelBottomClose className="h-3 w-3" />
@@ -43,8 +45,8 @@ export const CustomTitleBar: React.FC<CustomTitleBarProps> = ({ subtitle }) => {
           <button
             type="button"
             onClick={() => handleControl('minimize')}
-            title="Minimize"
-            aria-label="Minimize"
+            title={t.minimize}
+            aria-label={t.minimize}
             className="flex h-6 w-6 items-center justify-center rounded-full text-mocha transition-colors hover:bg-oak/60 hover:text-espresso"
           >
             <Minus className="h-3 w-3" />
@@ -52,8 +54,8 @@ export const CustomTitleBar: React.FC<CustomTitleBarProps> = ({ subtitle }) => {
           <button
             type="button"
             onClick={() => handleControl('maximize')}
-            title="Maximize"
-            aria-label="Maximize"
+            title={t.maximize}
+            aria-label={t.maximize}
             className="flex h-6 w-6 items-center justify-center rounded-full text-mocha transition-colors hover:bg-oak/60 hover:text-espresso"
           >
             <Square className="h-2.5 w-2.5" />
@@ -61,8 +63,8 @@ export const CustomTitleBar: React.FC<CustomTitleBarProps> = ({ subtitle }) => {
           <button
             type="button"
             onClick={() => handleControl('close')}
-            title="Close"
-            aria-label="Close"
+            title={t.close}
+            aria-label={t.close}
             className="flex h-6 w-6 items-center justify-center rounded-full text-mocha transition-colors hover:bg-terracotta hover:text-white"
           >
             <X className="h-3 w-3" />

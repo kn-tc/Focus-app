@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { FocusMode } from '../../core/types';
 import { useFocusStore } from '../../core/store';
+import { useT } from '../../core/i18n';
 
 export interface FocusSetupSheetProps {
   /** Override open state; defaults to Zustand activeSheet === 'focus'. */
@@ -68,6 +69,8 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
   onClose,
   onOpenSettings,
 }) => {
+  const { lang, t } = useT();
+  const isVi = lang === 'vi';
   const activeSheet = useFocusStore((s) => s.activeSheet);
   const setActiveSheet = useFocusStore((s) => s.setActiveSheet);
   const focusTags = useFocusStore((s) => s.focusTags);
@@ -238,7 +241,12 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
       });
 
       if (!res.ok) {
-        setErrorMsg(res.error ?? 'Could not start focus session.');
+        setErrorMsg(
+          res.error ??
+            (isVi
+              ? 'Không thể bắt đầu phiên tập trung.'
+              : 'Could not start focus session.')
+        );
         return;
       }
 
@@ -247,7 +255,11 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
       handleClose();
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Failed to start focus session.'
+        err instanceof Error
+          ? err.message
+          : isVi
+            ? 'Không thể bắt đầu phiên tập trung.'
+            : 'Failed to start focus session.'
       );
     } finally {
       setSubmitting(false);
@@ -269,7 +281,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Focus Session Setup"
+            aria-label={isVi ? 'Thiết lập phiên tập trung' : 'Focus Session Setup'}
             className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-oak bg-cream shadow-xl"
             initial={{ opacity: 0, y: 18, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -281,17 +293,19 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
             <div className="flex items-center justify-between border-b border-oak/70 bg-cream-soft/80 px-6 py-4">
               <div>
                 <h2 className="font-display text-lg font-bold text-espresso">
-                  Pre-Focus Ritual
+                  {isVi ? 'Nghi thức trước khi tập trung' : 'Pre-Focus Ritual'}
                 </h2>
                 <p className="text-xs text-mocha">
-                  Clear attention residue and settle into a calm work block.
+                  {isVi
+                    ? 'Dọn sạch tạp niệm và bước vào khối làm việc êm ái.'
+                    : 'Clear attention residue and settle into a calm work block.'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleClose}
                 className="flex h-8 w-8 items-center justify-center rounded-xl text-mocha transition-colors hover:bg-oak/50 hover:text-espresso"
-                aria-label="Close focus setup"
+                aria-label={t.close}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -311,7 +325,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                   }`}
                 >
                   <Clock className="h-3.5 w-3.5 text-terracotta" />
-                  Countdown (Pomodoro)
+                  {t.countdown} (Pomodoro)
                 </button>
                 <button
                   type="button"
@@ -323,7 +337,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                   }`}
                 >
                   <InfinityIcon className="h-3.5 w-3.5 text-sage-dark" />
-                  Flowtime (Count-up)
+                  {t.flowtime}
                 </button>
               </div>
 
@@ -332,7 +346,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                 <div className="rounded-2xl border border-oak/80 bg-cream-soft/70 p-4 space-y-3.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-mocha">
-                      Session Length
+                      {t.duration}
                     </span>
                     <div className="flex items-center gap-1.5">
                       {QUICK_PRESETS.map((preset) => (
@@ -359,7 +373,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                       onClick={() => adjustMinutes(-5)}
                       disabled={plannedMinutes <= 5}
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-oak bg-cream text-espresso transition-colors hover:bg-oak/50 disabled:opacity-40"
-                      aria-label="Decrease 5 minutes"
+                      aria-label={isVi ? 'Giảm 5 phút' : 'Decrease 5 minutes'}
                     >
                       <Minus className="h-4 w-4" />
                     </button>
@@ -388,7 +402,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                       onClick={() => adjustMinutes(5)}
                       disabled={plannedMinutes >= 120}
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-oak bg-cream text-espresso transition-colors hover:bg-oak/50 disabled:opacity-40"
-                      aria-label="Increase 5 minutes"
+                      aria-label={isVi ? 'Tăng 5 phút' : 'Increase 5 minutes'}
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -402,7 +416,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-oak/60 pt-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs font-semibold text-mocha">
-                        Auto Break:
+                        {t.autoBreak}:
                       </span>
                       {breakOptions.map((b) => (
                         <button
@@ -415,19 +429,23 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                               : 'bg-cream text-mocha hover:bg-oak/50'
                           }`}
                         >
-                          {b === 0 ? 'Off' : `${b}m`}
+                          {b === 0 ? t.off : `${b}m`}
                         </button>
                       ))}
                     </div>
 
                     <div className="flex items-center gap-2 text-xs font-semibold text-mocha">
                       <span className="rounded-full bg-honey/35 px-2.5 py-0.5 text-espresso">
-                        ~{previewSocks} Socks
+                        ~{previewSocks} {t.socks}
                       </span>
                       {previewScarves > 0 && (
                         <span className="rounded-full bg-terracotta/15 px-2.5 py-0.5 text-terracotta-dark">
                           +{previewScarves}{' '}
-                          {previewScarves === 1 ? 'Scarf' : 'Scarves'}
+                          {isVi
+                            ? t.scarves
+                            : previewScarves === 1
+                              ? 'Scarf'
+                              : t.scarves}
                         </span>
                       )}
                     </div>
@@ -437,20 +455,40 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                 <div className="rounded-2xl border border-sage/40 bg-sage/10 p-4 space-y-2">
                   <div className="flex items-center gap-2 text-sm font-bold text-espresso">
                     <Flame className="h-4 w-4 text-sage-dark" />
-                    Uninterrupted Flowtime (up to 120m)
+                    {isVi
+                      ? 'Flowtime liền mạch (tối đa 120 phút)'
+                      : 'Uninterrupted Flowtime (up to 120m)'}
                   </div>
                   <p className="text-xs leading-relaxed text-mocha">
-                    Counts up quietly without breaking your momentum. Whenever
-                    you click <strong className="text-espresso">Finish</strong>,
-                    Cozy Focus awards Socks &amp; Scarves for your full block
-                    and suggests a restorative{' '}
-                    <strong className="text-espresso">
-                      1:{flowtimeRatio} break
-                    </strong>{' '}
-                    (e.g. 50m work &rarr;{' '}
-                    {Math.max(1, Math.round(50 / flowtimeRatio))}m break, 90m
-                    work &rarr; {Math.max(1, Math.round(90 / flowtimeRatio))}m
-                    break).
+                    {isVi ? (
+                      <>
+                        Đếm xuôi nhẹ nhàng mà không cắt ngang mạch cảm hứng. Khi
+                        bấm <strong className="text-espresso">{t.finishFlow}</strong>
+                        , Cozy Focus tặng đủ {t.socks} &amp; {t.scarves} và gợi ý
+                        nghỉ theo tỉ lệ{' '}
+                        <strong className="text-espresso">
+                          1:{flowtimeRatio}
+                        </strong>{' '}
+                        (VD: làm 50p &rarr; nghỉ{' '}
+                        {Math.max(1, Math.round(50 / flowtimeRatio))}p, làm 90p
+                        &rarr; nghỉ{' '}
+                        {Math.max(1, Math.round(90 / flowtimeRatio))}p).
+                      </>
+                    ) : (
+                      <>
+                        Counts up quietly without breaking your momentum. Whenever
+                        you click <strong className="text-espresso">Finish</strong>
+                        , Cozy Focus awards Socks &amp; Scarves for your full block
+                        and suggests a restorative{' '}
+                        <strong className="text-espresso">
+                          1:{flowtimeRatio} break
+                        </strong>{' '}
+                        (e.g. 50m work &rarr;{' '}
+                        {Math.max(1, Math.round(50 / flowtimeRatio))}m break, 90m
+                        work &rarr; {Math.max(1, Math.round(90 / flowtimeRatio))}m
+                        break).
+                      </>
+                    )}
                   </p>
                 </div>
               )}
@@ -459,15 +497,21 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold uppercase tracking-wider text-mocha">
-                    Focus Tag
+                    {t.focusTag}
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowNewTag((v) => !v)}
                     className="inline-flex items-center gap-1 text-xs font-bold text-terracotta hover:text-terracotta-dark"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    {showNewTag ? 'Cancel' : 'New Tag'}
+                    {showNewTag ? (
+                      t.cancel
+                    ) : (
+                      <>
+                        <Plus className="h-3.5 w-3.5" />
+                        {t.newTag.replace(/^\+\s*/, '')}
+                      </>
+                    )}
                   </button>
                 </div>
 
@@ -514,7 +558,11 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                             maxLength={24}
                             value={newTagName}
                             onChange={(e) => setNewTagName(e.target.value)}
-                            placeholder="Tag name (e.g. Research, Thesis)..."
+                            placeholder={
+                              isVi
+                                ? 'Tên nhãn (VD: Nghiên cứu, Luận văn)...'
+                                : 'Tag name (e.g. Research, Thesis)...'
+                            }
                             className="flex-1 rounded-xl border border-oak bg-cream px-3 py-1.5 text-xs font-semibold text-espresso placeholder:text-mocha/60 focus:border-terracotta focus:outline-none"
                           />
                           <button
@@ -522,12 +570,12 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                             disabled={!newTagName.trim() || creatingTag}
                             className="rounded-xl bg-sage px-3.5 py-1.5 text-xs font-bold text-cream transition-colors hover:bg-sage-dark disabled:opacity-50"
                           >
-                            Add
+                            {isVi ? 'Thêm' : 'Add'}
                           </button>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] font-semibold text-mocha">
-                            Color:
+                            {isVi ? 'Màu:' : 'Color:'}
                           </span>
                           {TAG_COLOR_SWATCHES.map((hex) => (
                             <button
@@ -557,7 +605,10 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                   className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-mocha"
                 >
                   <Target className="h-3.5 w-3.5 text-terracotta" />
-                  1-Line Micro-Intention (Optional)
+                  {t.microIntention}{' '}
+                  <span className="font-semibold normal-case opacity-75">
+                    ({isVi ? 'Tùy chọn' : 'Optional'})
+                  </span>
                 </label>
                 <input
                   id="cozy-micro-intention"
@@ -565,11 +616,13 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                   maxLength={140}
                   value={microIntention}
                   onChange={(e) => setMicroIntention(e.target.value)}
-                  placeholder="What is the one concrete thing to finish?"
+                  placeholder={t.intentionPlaceholder}
                   className="w-full rounded-2xl border border-oak bg-cream-soft px-4 py-2.5 text-sm font-medium text-espresso placeholder:text-mocha/55 focus:border-terracotta focus:bg-cream focus:outline-none"
                 />
                 <p className="text-[11px] text-mocha/80">
-                  Shown gently on the Deep Focus Shield if you drift away.
+                  {isVi
+                    ? 'Hiển thị nhẹ nhàng trên Khiên Tập Trung nếu bạn bị xao nhãng.'
+                    : 'Shown gently on the Deep Focus Shield if you drift away.'}
                 </p>
               </div>
 
@@ -586,25 +639,42 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                     <Shield className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-sm font-bold text-espresso">
-                        Windows Deep Focus Shield
+                        {t.deepFocusLabel}
                       </span>
                       <span className="rounded-full bg-cream px-2 py-0.5 text-[10px] font-bold text-mocha">
-                        {enabledRulesCount}{' '}
-                        {enabledRulesCount === 1 ? 'rule' : 'rules'} enabled
+                        {isVi
+                          ? `${enabledRulesCount} quy tắc đang bật`
+                          : `${enabledRulesCount} ${enabledRulesCount === 1 ? 'rule' : 'rules'} enabled`}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          settings.strictBlockingMode
+                            ? 'bg-terracotta/18 text-terracotta-dark'
+                            : 'bg-sage/25 text-sage-dark'
+                        }`}
+                      >
+                        {settings.strictBlockingMode
+                          ? t.strictModeBadge
+                          : t.softModeBadge}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-mocha">
-                      Gentle 10s grace warning if you switch to blocked apps or
-                      browser tabs.{' '}
+                      {settings.strictBlockingMode
+                        ? isVi
+                          ? 'Chế độ Chặt: tự thu nhỏ ngay ứng dụng & tab bị chặn mà không tắt chúng. '
+                          : 'Strict Mode: auto-minimizes blocked apps & browser tabs without closing them. '
+                        : isVi
+                          ? 'Chế độ Mềm (Mặc định): hiện Khiên nhắc ân hạn 10 giây nếu bạn chuyển sang app/tab bị chặn. '
+                          : 'Soft Mode (Default): gentle 10s grace warning if you switch to blocked apps or tabs. '}
                       <button
                         type="button"
                         onClick={handleOpenSettings}
                         className="inline-flex items-center gap-0.5 font-bold text-terracotta underline-offset-2 hover:underline"
                       >
                         <Settings className="h-3 w-3" />
-                        Configure
+                        {isVi ? 'Cấu hình' : 'Configure'}
                       </button>
                     </p>
                   </div>
@@ -636,10 +706,12 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                 >
                   <span className="flex items-center gap-2 text-xs font-bold text-espresso">
                     <StickyNote className="h-4 w-4 text-mocha" />
-                    Quick Brain Dump
+                    {t.quickBrainDump}
                     {unresolvedDumpCount > 0 && (
                       <span className="rounded-full bg-honey/50 px-2 py-0.5 text-[10px] font-bold text-espresso">
-                        {unresolvedDumpCount} parked
+                        {isVi
+                          ? `${unresolvedDumpCount} đang lưu`
+                          : `${unresolvedDumpCount} parked`}
                       </span>
                     )}
                   </span>
@@ -660,8 +732,9 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                     >
                       <div className="space-y-3 p-4">
                         <p className="text-[11px] text-mocha">
-                          Park stray errands or worries here so your mind can
-                          stay clear until your session ends.
+                          {isVi
+                            ? 'Gửi tạm những việc lặt vặt hoặc lo lắng vào đây để đầu óc nhẹ tênh trong suốt phiên làm việc.'
+                            : 'Park stray errands or worries here so your mind can stay clear until your session ends.'}
                         </p>
                         <div className="flex gap-2">
                           <input
@@ -674,7 +747,11 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                                 void handleAddBrainDump();
                               }
                             }}
-                            placeholder="Park a distracting thought..."
+                            placeholder={
+                              isVi
+                                ? 'Ghi nhanh một suy nghĩ cần xử lý sau...'
+                                : 'Park a distracting thought...'
+                            }
                             className="flex-1 rounded-xl border border-oak bg-cream px-3 py-1.5 text-xs font-medium text-espresso placeholder:text-mocha/55 focus:border-terracotta focus:outline-none"
                           />
                           <button
@@ -683,7 +760,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                             disabled={!brainDumpInput.trim() || savingDump}
                             className="rounded-xl bg-oak px-3 py-1.5 text-xs font-bold text-espresso transition-colors hover:bg-oak-dark/70 disabled:opacity-45"
                           >
-                            Park
+                            {isVi ? 'Lưu tạm' : 'Park'}
                           </button>
                         </div>
 
@@ -724,7 +801,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                                   type="button"
                                   onClick={() => void deleteBrainDump(dump.id)}
                                   className="rounded-lg p-1 text-mocha/60 transition-colors hover:bg-terracotta/10 hover:text-terracotta"
-                                  aria-label="Delete thought"
+                                  aria-label={t.delete}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -752,7 +829,7 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
                 onClick={handleClose}
                 className="rounded-2xl border border-oak bg-cream px-4 py-2.5 text-xs font-bold text-mocha transition-colors hover:bg-oak/40 hover:text-espresso"
               >
-                Cancel
+                {t.cancel}
               </button>
 
               <button
@@ -763,12 +840,20 @@ export const FocusSetupSheet: React.FC<FocusSetupSheetProps> = ({
               >
                 <Sparkles className="h-4 w-4" />
                 {isSessionActive
-                  ? 'Session In Progress'
+                  ? isVi
+                    ? 'Đang trong phiên tập trung'
+                    : 'Session In Progress'
                   : submitting
-                    ? 'Starting...'
+                    ? isVi
+                      ? 'Đang bắt đầu...'
+                      : 'Starting...'
                     : mode === 'FLOWTIME'
-                      ? 'Start Flowtime Session'
-                      : `Start ${plannedMinutes}m Focus`}
+                      ? isVi
+                        ? 'Bắt đầu Flowtime'
+                        : 'Start Flowtime Session'
+                      : isVi
+                        ? `Bắt đầu ${plannedMinutes} phút`
+                        : `Start ${plannedMinutes}m Focus`}
               </button>
             </div>
           </motion.div>

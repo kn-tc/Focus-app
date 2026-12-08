@@ -3,8 +3,10 @@ import {
   DEFAULT_SOUND_MIXER_STATE,
   IDLE_FOCUS_TICK,
   type ActionResult,
+  type AddBlockedAppInput,
   type AppSettings,
   type BeanStylePatch,
+  type BlockedAppMutationResult,
   type BlockedAppRule,
   type BootstrapState,
   type BrainDump,
@@ -13,20 +15,27 @@ import {
   type CustomUserParamsPatch,
   type FocusTag,
   type FocusTickPayload,
+  type ForestCareAction,
+  type ForestSupplies,
+  type ForestSupplyType,
   type InventoryItem,
   type InventoryItemType,
   type LocalAudioTrack,
   type MusicPreset,
   type OpenAppInfo,
   type Placement,
+  type PlantedTree,
   type Profile,
   type Room,
+  type RuleMutationInput,
   type SaveMusicPresetInput,
   type SaveSoundscapePresetInput,
   type ShieldUpdatePayload,
   type SoundMixerState,
   type SoundscapePreset,
   type StartSessionInput,
+  type SystemThemeState,
+  type TreeSpeciesId,
 } from './types';
 
 export type ActiveSheet =
@@ -36,7 +45,8 @@ export type ActiveSheet =
   | 'wardrobe'
   | 'stats'
   | 'settings'
-  | 'sound';
+  | 'sound'
+  | 'forest';
 
 interface FocusStoreState {
   isLoading: boolean;
@@ -52,6 +62,9 @@ interface FocusStoreState {
   blockedApps: BlockedAppRule[];
   musicPresets: MusicPreset[];
   soundscapePresets: SoundscapePreset[];
+  forestTrees: PlantedTree[];
+  forestSupplies: ForestSupplies;
+  systemTheme: SystemThemeState;
   settings: AppSettings;
 
   isPortable: boolean;
@@ -69,6 +82,7 @@ interface FocusStoreState {
   applyBootstrap: (data: BootstrapState) => void;
   setFocusTick: (payload: FocusTickPayload) => void;
   setShieldUpdate: (payload: ShieldUpdatePayload) => void;
+  setSystemTheme: (state: SystemThemeState) => void;
   setActiveSheet: (sheet: ActiveSheet) => void;
   updateMixer: (
     patch:
@@ -104,6 +118,12 @@ interface FocusStoreState {
   deleteFocusTag: (id: string) => Promise<void>;
 
   saveBlockedApps: (rules: BlockedAppRule[]) => Promise<void>;
+  addOrMergeBlockedApp: (
+    input: AddBlockedAppInput
+  ) => Promise<ActionResult<BlockedAppMutationResult>>;
+  mutateBlockedRule: (
+    input: RuleMutationInput
+  ) => Promise<ActionResult<BlockedAppMutationResult>>;
   saveBrainDump: (text: string) => Promise<void>;
   toggleBrainDump: (id: string) => Promise<void>;
   deleteBrainDump: (id: string) => Promise<void>;
@@ -113,6 +133,21 @@ interface FocusStoreState {
   saveSoundscapePreset: (preset: SaveSoundscapePresetInput) => Promise<void>;
   deleteSoundscapePreset: (id: string) => Promise<void>;
 
+  plantForestTree: (
+    plotId: string,
+    speciesId: TreeSpeciesId,
+    costSocks: number
+  ) => Promise<ActionResult<BootstrapState>>;
+  buyForestSupply: (
+    supplyType: ForestSupplyType,
+    quantity: number,
+    costSocks: number
+  ) => Promise<ActionResult<BootstrapState>>;
+  careForForestTree: (
+    plotId: string,
+    action: ForestCareAction
+  ) => Promise<ActionResult<BootstrapState>>;
+
   updateSetting: (key: string, value: unknown) => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings | null>;
   updateUserCustomParams: (patch: CustomUserParamsPatch) => Promise<Profile | null>;
@@ -120,14 +155,18 @@ interface FocusStoreState {
 }
 
 const INITIAL_SETTINGS: AppSettings = {
+  language: 'en',
   localMusicFolder: null,
   deepFocusDefault: false,
-  strictBlockingMode: true,
+  strictBlockingMode: false,
   autoBreakMinutes: 5,
   defaultFocusMinutes: 25,
   defaultBreakMinutes: 5,
   flowtimeBreakRatio: 5,
   circadianOverride: 'auto',
+  roomBackgroundTheme: 'auto',
+  systemSyncBackground: true,
+  vfxQuality: 'standard',
   lofiBpm: 70,
   autoPlayLofiOnFocus: true,
   minimizeToTray: true,
@@ -148,6 +187,16 @@ export const useFocusStore = create<FocusStoreState>((set, get) => ({
   blockedApps: [],
   musicPresets: [],
   soundscapePresets: [],
+  forestTrees: [],
+  forestSupplies: { waterDrops: 3, fertilizerBags: 1 },
+  systemTheme: {
+    isDark:
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)').matches
+        : false,
+    localHour: new Date().getHours(),
+  },
   settings: INITIAL_SETTINGS,
 
   isPortable: false,
@@ -199,6 +248,8 @@ export const useFocusStore = create<FocusStoreState>((set, get) => ({
       blockedApps: data.blockedApps,
       musicPresets: data.musicPresets,
       soundscapePresets: data.soundscapePresets,
+      forestTrees: data.forestTrees ?? [],
+      forestSupplies: data.forestSupplies ?? { waterDrops: 3, fertilizerBags: 1 },
       settings: data.settings,
       focus: data.activeFocus,
       isPortable: data.isPortable,
@@ -251,6 +302,7 @@ export const useFocusStore = create<FocusStoreState>((set, get) => ({
     }
   },
   setShieldUpdate: (payload) => set({ shield: payload }),
+  setSystemTheme: (state) => set({ systemTheme: state }),
   setActiveSheet: (sheet) => set({ activeSheet: sheet }),
 
   updateMixer: (patch) => {
@@ -404,6 +456,34 @@ export const useFocusStore = create<FocusStoreState>((set, get) => ({
     }
   },
 
+  addOrMergeBlockedApp: async (input) => {
+    if (!window.focusApi) {
+      return { ok: false, error: 'Focus API is unavailable.' };
+    }
+    const res = await window.focusApi.addOrMergeBlockedApp(input);
+    if (res.ok && res.data) {
+      set((state) => ({
+        blockedApps: res.data!.rules,
+        profile: res.data!.profile ?? state.profile,
+      }));
+    }
+    return res;
+  },
+
+  mutateBlockedRule: async (input) => {
+    if (!window.focusApi) {
+      return { ok: false, error: 'Focus API is unavailable.' };
+    }
+    const res = await window.focusApi.mutateBlockedRule(input);
+    if (res.ok && res.data) {
+      set((state) => ({
+        blockedApps: res.data!.rules,
+        profile: res.data!.profile ?? state.profile,
+      }));
+    }
+    return res;
+  },
+
   saveBrainDump: async (text) => {
     const res = await window.focusApi.saveBrainDump(text);
     if (res.ok && res.data) {
@@ -479,6 +559,47 @@ export const useFocusStore = create<FocusStoreState>((set, get) => ({
         soundscapePresets: state.soundscapePresets.filter((p) => p.id !== id),
       }));
     }
+  },
+
+  plantForestTree: async (plotId, speciesId, costSocks) => {
+    if (!window.focusApi) {
+      return { ok: false, error: 'Focus API is unavailable.' };
+    }
+    const res = await window.focusApi.plantForestTree(
+      plotId,
+      speciesId,
+      costSocks
+    );
+    if (res.ok && res.data) {
+      get().applyBootstrap(res.data);
+    }
+    return res;
+  },
+
+  buyForestSupply: async (supplyType, quantity, costSocks) => {
+    if (!window.focusApi) {
+      return { ok: false, error: 'Focus API is unavailable.' };
+    }
+    const res = await window.focusApi.buyForestSupply(
+      supplyType,
+      quantity,
+      costSocks
+    );
+    if (res.ok && res.data) {
+      get().applyBootstrap(res.data);
+    }
+    return res;
+  },
+
+  careForForestTree: async (plotId, action) => {
+    if (!window.focusApi) {
+      return { ok: false, error: 'Focus API is unavailable.' };
+    }
+    const res = await window.focusApi.careForForestTree(plotId, action);
+    if (res.ok && res.data) {
+      get().applyBootstrap(res.data);
+    }
+    return res;
   },
 
   updateSetting: async (key, value) => {

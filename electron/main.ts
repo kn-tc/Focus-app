@@ -10,6 +10,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   powerMonitor,
   protocol,
   screen,
@@ -22,6 +23,8 @@ import { TimerService } from './services/timerService';
 import {
   IDLE_FOCUS_TICK,
   type ActionResult,
+  type AddBlockedAppInput,
+  type AppLanguage,
   type AppSettings,
   type BackupResult,
   type BeanStylePatch,
@@ -30,14 +33,19 @@ import {
   type CurrencyType,
   type CustomUserParamsPatch,
   type FocusTickPayload,
+  type ForestCareAction,
+  type ForestSupplyType,
   type InventoryItemType,
   type LocalAudioTrack,
   type OpenAppInfo,
+  type RuleMutationInput,
   type SaveMusicPresetInput,
   type SaveSoundscapePresetInput,
   type SelectMusicFolderResult,
   type ShieldUpdatePayload,
   type StartSessionInput,
+  type SystemThemeState,
+  type TreeSpeciesId,
   type WindowControlAction,
 } from '../src/core/types';
 
@@ -223,6 +231,9 @@ function createMiniWindow(): BrowserWindow {
     if (!win.isDestroyed()) {
       win.webContents.send('focus:tick', currentFocusState);
       win.webContents.send('focus:muteChanged', isAudioMuted);
+      if (dbService) {
+        win.webContents.send('focus:languageChanged', dbService.getSettings().language);
+      }
     }
   });
 
@@ -271,6 +282,9 @@ function createShieldWindow(): BrowserWindow {
   win.webContents.on('did-finish-load', () => {
     if (!win.isDestroyed()) {
       win.webContents.send('focus:tick', currentFocusState);
+      if (dbService) {
+        win.webContents.send('focus:languageChanged', dbService.getSettings().language);
+      }
       if (latestShieldState) {
         win.webContents.send('focus:shieldUpdate', latestShieldState);
       }
@@ -283,6 +297,31 @@ function createShieldWindow(): BrowserWindow {
 
   void win.loadURL(getRendererEntryUrl('/shield'));
   return win;
+}
+
+function getSystemThemeState(): SystemThemeState {
+  return {
+    isDark: nativeTheme.shouldUseDarkColors,
+    localHour: new Date().getHours(),
+  };
+}
+
+function broadcastSystemTheme(): void {
+  const payload = getSystemThemeState();
+  for (const win of [mainWindow, miniWindow, shieldWindow]) {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('focus:systemThemeChanged', payload);
+    }
+  }
+}
+
+function broadcastLanguage(language: AppLanguage): void {
+  const safe: AppLanguage = language === 'vi' ? 'vi' : 'en';
+  for (const win of [mainWindow, miniWindow, shieldWindow]) {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('focus:languageChanged', safe);
+    }
+  }
 }
 
 function broadcastFocusTick(payload: FocusTickPayload): void {
@@ -772,6 +811,28 @@ function registerIpcHandlers(): void {
     return { ok: true, data: updated };
   });
 
+  ipcMain.handle(
+    'focus:addOrMergeBlockedApp',
+    (_event, input: AddBlockedAppInput) => {
+      const res = getDb().addOrMergeBlockedApp(input);
+      if (res.ok && res.data) {
+        appMonitor?.updateRules(res.data.rules);
+      }
+      return res;
+    }
+  );
+
+  ipcMain.handle(
+    'focus:mutateBlockedRule',
+    (_event, input: RuleMutationInput) => {
+      const res = getDb().mutateBlockedRule(input);
+      if (res.ok && res.data) {
+        appMonitor?.updateRules(res.data.rules);
+      }
+      return res;
+    }
+  );
+
   ipcMain.handle('focus:saveBrainDump', (_event, text: string) => {
     if (!text.trim()) {
       return { ok: false, error: 'Brain dump cannot be empty.' };
@@ -859,6 +920,56 @@ function registerIpcHandlers(): void {
     return { ok: true };
   });
 
+  // --- 3D Forest Garden & System Theme ---
+  ipcMain.handle(
+    'focus:plantForestTree',
+    (_event, plotId: string, speciesId: TreeSpeciesId, costSocks: number) => {
+      const res = getDb().plantForestTree(plotId, speciesId, costSocks);
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        data: getDb().getBootstrapState(
+          currentFocusState,
+          resolveActiveMusicFolder()
+        ),
+      };
+    }
+  );
+
+  ipcMain.handle(
+    'focus:buyForestSupply',
+    (_event, supplyType: ForestSupplyType, quantity: number, costSocks: number) => {
+      const res = getDb().buyForestSupply(supplyType, quantity, costSocks);
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        data: getDb().getBootstrapState(
+          currentFocusState,
+          resolveActiveMusicFolder()
+        ),
+      };
+    }
+  );
+
+  ipcMain.handle(
+    'focus:careForForestTree',
+    (_event, plotId: string, action: ForestCareAction) => {
+      const res = getDb().careForForestTree(plotId, action);
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        data: getDb().getBootstrapState(
+          currentFocusState,
+          resolveActiveMusicFolder()
+        ),
+      };
+    }
+  );
+
+  ipcMain.handle('focus:getSystemTheme', () => {
+    return getSystemThemeState();
+  });
+
   // --- Settings, Window Controls & Backup ---
   ipcMain.handle('focus:setAudioMuted', (_event, muted: boolean) => {
     return broadcastAudioMute(muted);
@@ -866,6 +977,9 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('focus:updateSetting', (_event, key: string, value: unknown) => {
     getDb().setSetting(key, value);
+    if (key === 'language' && (value === 'en' || value === 'vi')) {
+      broadcastLanguage(value);
+    }
     return { ok: true };
   });
 
@@ -875,6 +989,9 @@ function registerIpcHandlers(): void {
       const updated = getDb().updateSettings(patch);
       if (patch.strictBlockingMode !== undefined) {
         appMonitor?.setStrictMode(Boolean(updated.strictBlockingMode));
+      }
+      if (patch.language !== undefined) {
+        broadcastLanguage(updated.language);
       }
       return updated;
     }
@@ -1129,6 +1246,10 @@ if (gotSingleInstanceLock) {
     registerMediaProtocol();
     registerIpcHandlers();
     setupTray();
+
+    nativeTheme.on('updated', () => {
+      broadcastSystemTheme();
+    });
 
     mainWindow = createMainWindow();
 

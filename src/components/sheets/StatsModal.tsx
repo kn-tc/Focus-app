@@ -19,9 +19,10 @@ import type {
   PeakHourIntegrityItem,
 } from '../../core/types';
 import { useFocusStore } from '../../core/store';
+import { useT } from '../../core/i18n';
 
 // ============================================================================
-// Cozy Focus — Deep Work Analytics Dashboard Modal
+// Cozy Focus — Deep Work Analytics Dashboard Modal (Bilingual EN / VI)
 // ============================================================================
 
 export interface StatsModalProps {
@@ -31,25 +32,33 @@ export interface StatsModalProps {
   onClose?: () => void;
 }
 
-function formatMinutesShort(minutes: number): string {
+function formatMinutesShort(minutes: number, isVi: boolean): string {
   const safe = Math.max(0, Math.round(minutes));
-  if (safe < 60) return `${safe}m`;
+  const mUnit = isVi ? 'p' : 'm';
+  const hUnit = isVi ? 'g' : 'h';
+  if (safe < 60) return `${safe}${mUnit}`;
   const h = Math.floor(safe / 60);
   const m = safe % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+  return m === 0 ? `${h}${hUnit}` : `${h}${hUnit} ${m}${mUnit}`;
 }
 
-function formatHoursDecimal(minutes: number): string {
+function formatHoursDecimal(minutes: number, isVi: boolean): string {
   const safe = Math.max(0, minutes);
-  if (safe === 0) return '0h';
-  if (safe < 60) return `${Math.round(safe)}m`;
-  return `${(safe / 60).toFixed(1)}h`;
+  const mUnit = isVi ? 'p' : 'm';
+  const hUnit = isVi ? 'g' : 'h';
+  if (safe === 0) return `0${hUnit}`;
+  if (safe < 60) return `${Math.round(safe)}${mUnit}`;
+  return `${(safe / 60).toFixed(1)}${hUnit}`;
 }
 
-function formatShortDate(isoDate: string): string {
-  // isoDate: YYYY-MM-DD
+function formatShortDate(isoDate: string, isVi: boolean): string {
   const parts = isoDate.split('-');
   if (parts.length !== 3) return isoDate;
+  const mIdx = Number.parseInt(parts[1], 10) - 1;
+  const day = Number.parseInt(parts[2], 10);
+  if (isVi) {
+    return `${day}/${mIdx + 1}`;
+  }
   const monthNames = [
     'Jan',
     'Feb',
@@ -64,8 +73,6 @@ function formatShortDate(isoDate: string): string {
     'Nov',
     'Dec',
   ];
-  const mIdx = Number.parseInt(parts[1], 10) - 1;
-  const day = Number.parseInt(parts[2], 10);
   return `${monthNames[mIdx] ?? parts[1]} ${day}`;
 }
 
@@ -73,50 +80,56 @@ function formatHourLabel(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`;
 }
 
-function getIntegrityTone(score: number): {
+function getIntegrityTone(
+  score: number,
+  isVi: boolean
+): {
   label: string;
   badgeClass: string;
   textClass: string;
 } {
   if (score >= 85) {
     return {
-      label: 'Deep Flow',
+      label: isVi ? 'Tập trung sâu' : 'Deep Flow',
       badgeClass: 'bg-sage/25 text-sage-dark',
       textClass: 'text-sage-dark',
     };
   }
   if (score >= 65) {
     return {
-      label: 'Steady',
+      label: isVi ? 'Ổn định' : 'Steady',
       badgeClass: 'bg-honey/45 text-espresso',
       textClass: 'text-espresso',
     };
   }
   return {
-    label: 'Fragmented',
+    label: isVi ? 'Phân tán' : 'Fragmented',
     badgeClass: 'bg-terracotta/20 text-terracotta-dark',
     textClass: 'text-terracotta-dark',
   };
 }
 
-function getStatusPill(status: FocusSessionStatus): {
+function getStatusPill(
+  status: FocusSessionStatus,
+  isVi: boolean
+): {
   label: string;
   className: string;
 } {
   switch (status) {
     case 'COMPLETED':
       return {
-        label: 'Completed',
+        label: isVi ? 'Hoàn thành' : 'Completed',
         className: 'bg-sage/25 text-sage-dark border-sage/40',
       };
     case 'MINDFUL_ABORT':
       return {
-        label: 'Mindful Abort',
+        label: isVi ? 'Dừng chánh niệm' : 'Mindful Abort',
         className: 'bg-honey/40 text-espresso border-honey',
       };
     case 'FAILED':
       return {
-        label: 'Interrupted',
+        label: isVi ? 'Gián đoạn' : 'Interrupted',
         className: 'bg-terracotta/15 text-terracotta-dark border-terracotta/30',
       };
   }
@@ -134,7 +147,6 @@ function getHeatmapCellStyle(item: PeakHourIntegrityItem): {
       border: '#E6D5B8',
     };
   }
-  // Color combines Integrity Score quality & session richness in the warm palette
   if (item.averageIntegrity >= 88) {
     return {
       bg: item.sessions >= 3 ? '#6E8056' : '#8DA074',
@@ -170,6 +182,8 @@ export const StatsModal: React.FC<StatsModalProps> = ({
   const activeSheet = useFocusStore((s) => s.activeSheet);
   const setActiveSheet = useFocusStore((s) => s.setActiveSheet);
   const focusTags = useFocusStore((s) => s.focusTags);
+  const { lang, t } = useT();
+  const isVi = lang === 'vi';
 
   const isOpen = isOpenProp ?? activeSheet === 'stats';
   const handleClose = useCallback(() => {
@@ -249,7 +263,6 @@ export const StatsModal: React.FC<StatsModalProps> = ({
     });
   }, [data]);
 
-  // Daily Bar Chart SVG geometry
   const chartStats = useMemo(() => {
     const totals = data?.dailyTotals ?? [];
     const rawMax = totals.reduce((m, d) => Math.max(m, d.minutes), 0);
@@ -259,7 +272,10 @@ export const StatsModal: React.FC<StatsModalProps> = ({
   }, [data]);
 
   const kpis = data?.kpis;
-  const integrityTone = getIntegrityTone(kpis?.averageIntegrityScore ?? 100);
+  const integrityTone = getIntegrityTone(
+    kpis?.averageIntegrityScore ?? 100,
+    isVi
+  );
 
   return (
     <AnimatePresence>
@@ -276,7 +292,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
 
           <motion.section
             role="dialog"
-            aria-label="Deep Work Analytics"
+            aria-label={isVi ? 'Thống kê Tập trung Sâu' : 'Deep Work Analytics'}
             initial={{ opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.98 }}
@@ -291,10 +307,12 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                 </div>
                 <div>
                   <h2 className="font-display text-lg font-bold text-espresso">
-                    Deep Work Analytics
+                    {isVi ? 'Thống kê Tập trung Sâu' : 'Deep Work Analytics'}
                   </h2>
                   <p className="text-xs text-mocha">
-                    Focus duration, attention integrity & peak cognitive hours
+                    {isVi
+                      ? 'Thời lượng tập trung, độ toàn vẹn chú ý & khung giờ vàng'
+                      : 'Focus duration, attention integrity & peak cognitive hours'}
                   </p>
                 </div>
               </div>
@@ -312,7 +330,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                           : 'text-mocha hover:text-espresso'
                       }`}
                     >
-                      {days} Days
+                      {days === 7 ? t.chart7d : t.chart30d}
                     </button>
                   ))}
                 </div>
@@ -321,7 +339,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                   type="button"
                   onClick={() => void fetchAnalytics(rangeDays)}
                   disabled={isLoading}
-                  title="Refresh analytics"
+                  title={isVi ? 'Làm mới thống kê' : 'Refresh analytics'}
                   className="flex h-8 w-8 items-center justify-center rounded-xl border border-oak bg-cream text-mocha hover:bg-oak/45 hover:text-espresso disabled:opacity-50"
                 >
                   <RefreshCw
@@ -331,7 +349,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleClose}
-                  title="Close Analytics"
+                  title={t.close}
                   className="flex h-8 w-8 items-center justify-center rounded-xl border border-oak bg-cream text-mocha hover:bg-oak/45 hover:text-espresso"
                 >
                   <X className="h-4 w-4" />
@@ -345,7 +363,9 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                 <div className="flex h-64 flex-col items-center justify-center gap-2 text-mocha">
                   <Loader2 className="h-6 w-6 animate-spin text-terracotta" />
                   <p className="font-display text-sm font-semibold">
-                    Brewing your focus insights…
+                    {isVi
+                      ? 'Đang tổng hợp dữ liệu tập trung…'
+                      : 'Brewing your focus insights…'}
                   </p>
                 </div>
               ) : error ? (
@@ -359,52 +379,54 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                     <div className="rounded-2xl border border-oak bg-cream-soft p-3.5">
                       <div className="flex items-center justify-between text-mocha">
                         <span className="text-[11px] font-bold uppercase tracking-wider">
-                          Focus Time
+                          {t.kpiToday}
                         </span>
                         <Clock className="h-4 w-4 text-terracotta" />
                       </div>
                       <div className="mt-1.5 font-display text-2xl font-bold text-espresso">
-                        {formatHoursDecimal(kpis.todayFocusMinutes)}
+                        {formatHoursDecimal(kpis.todayFocusMinutes, isVi)}
                       </div>
                       <div className="mt-1 text-[11px] text-mocha">
-                        Today • Week:{' '}
+                        {t.kpiWeek}:{' '}
                         <strong className="text-espresso">
-                          {formatHoursDecimal(kpis.weekFocusMinutes)}
+                          {formatHoursDecimal(kpis.weekFocusMinutes, isVi)}
                         </strong>
                       </div>
                       <div className="text-[10px] text-mocha/85">
-                        All-time: {formatHoursDecimal(kpis.allTimeFocusMinutes)}
+                        {t.kpiAllTime}:{' '}
+                        {formatHoursDecimal(kpis.allTimeFocusMinutes, isVi)}
                       </div>
                     </div>
 
                     <div className="rounded-2xl border border-oak bg-cream-soft p-3.5">
                       <div className="flex items-center justify-between text-mocha">
                         <span className="text-[11px] font-bold uppercase tracking-wider">
-                          Streak
+                          {t.kpiStreak}
                         </span>
                         <Flame className="h-4 w-4 text-terracotta" />
                       </div>
                       <div className="mt-1.5 font-display text-2xl font-bold text-espresso">
                         {kpis.currentStreak}{' '}
                         <span className="text-sm font-semibold text-mocha">
-                          days
+                          {t.days}
                         </span>
                       </div>
                       <div className="mt-1 text-[11px] text-mocha">
-                        Best streak:{' '}
+                        {isVi ? 'Kỷ lục' : 'Best'}:{' '}
                         <strong className="text-espresso">
-                          {kpis.longestStreak}d
+                          {kpis.longestStreak} {t.days}
                         </strong>
                       </div>
                       <div className="text-[10px] text-sage-dark">
-                        +{Math.min(50, kpis.currentStreak * 10)}% Sock bonus
+                        +{Math.min(50, kpis.currentStreak * 10)}%{' '}
+                        {isVi ? `thưởng ${t.socks}` : 'Sock bonus'}
                       </div>
                     </div>
 
                     <div className="rounded-2xl border border-oak bg-cream-soft p-3.5">
                       <div className="flex items-center justify-between text-mocha">
                         <span className="text-[11px] font-bold uppercase tracking-wider">
-                          Integrity
+                          {t.kpiIntegrity}
                         </span>
                         <ShieldCheck className="h-4 w-4 text-sage-dark" />
                       </div>
@@ -428,7 +450,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                     <div className="rounded-2xl border border-oak bg-cream-soft p-3.5">
                       <div className="flex items-center justify-between text-mocha">
                         <span className="text-[11px] font-bold uppercase tracking-wider">
-                          Completed
+                          {t.kpiCompleted}
                         </span>
                         <Award className="h-4 w-4 text-terracotta" />
                       </div>
@@ -439,14 +461,16 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                         <strong className="text-espresso">
                           {kpis.totalSocksEarned}
                         </strong>{' '}
-                        Socks •{' '}
+                        {t.socks} •{' '}
                         <strong className="text-terracotta-dark">
                           {kpis.totalScarvesEarned}
                         </strong>{' '}
-                        Scarves
+                        {t.scarves}
                       </div>
                       <div className="text-[10px] text-mocha/85">
-                        In last {rangeDays} days
+                        {isVi
+                          ? `Trong ${rangeDays} ngày qua`
+                          : `In last ${rangeDays} days`}
                       </div>
                     </div>
                   </div>
@@ -456,12 +480,17 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h3 className="font-display text-sm font-bold text-espresso">
-                          {rangeDays}-Day Focus Duration
+                          {isVi
+                            ? `Thời lượng tập trung (${rangeDays} ngày)`
+                            : `${rangeDays}-Day Focus Duration`}
                         </h3>
                         <p className="text-[11px] text-mocha">
-                          Total in period:{' '}
+                          {isVi ? 'Tổng kỳ này: ' : 'Total in period: '}
                           <strong className="text-espresso">
-                            {formatMinutesShort(chartStats.rangeTotalMinutes)}
+                            {formatMinutesShort(
+                              chartStats.rangeTotalMinutes,
+                              isVi
+                            )}
                           </strong>
                         </p>
                       </div>
@@ -469,17 +498,23 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                       <div className="rounded-xl border border-oak/75 bg-cream px-3 py-1 text-xs">
                         {hoveredDay ? (
                           <span className="text-espresso">
-                            <strong>{formatShortDate(hoveredDay.date)}</strong>:{' '}
-                            {formatMinutesShort(hoveredDay.minutes)} •{' '}
-                            {hoveredDay.sessions} session
-                            {hoveredDay.sessions === 1 ? '' : 's'}
+                            <strong>
+                              {formatShortDate(hoveredDay.date, isVi)}
+                            </strong>
+                            : {formatMinutesShort(hoveredDay.minutes, isVi)} •{' '}
+                            {hoveredDay.sessions}{' '}
+                            {isVi
+                              ? 'phiên'
+                              : `session${hoveredDay.sessions === 1 ? '' : 's'}`}
                             {hoveredDay.sessions > 0
-                              ? ` • Integrity ${Math.round(hoveredDay.averageIntegrity)}`
+                              ? ` • ${t.integrity} ${Math.round(hoveredDay.averageIntegrity)}`
                               : ''}
                           </span>
                         ) : (
                           <span className="text-mocha">
-                            Hover any bar for daily breakdown
+                            {isVi
+                              ? 'Di chuột vào cột để xem chi tiết từng ngày'
+                              : 'Hover any bar for daily breakdown'}
                           </span>
                         )}
                       </div>
@@ -492,7 +527,6 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                         role="img"
                         aria-label={`${rangeDays}-day focus duration bar chart`}
                       >
-                        {/* Horizontal grid lines */}
                         {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                           const y = 148 - frac * 124;
                           const labelMin = Math.round(
@@ -516,13 +550,13 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                                 fontSize={10}
                                 fill="#6D5D53"
                               >
-                                {labelMin}m
+                                {labelMin}
+                                {isVi ? 'p' : 'm'}
                               </text>
                             </g>
                           );
                         })}
 
-                        {/* Bars */}
                         {chartStats.totals.map((day, idx) => {
                           const count = Math.max(1, chartStats.totals.length);
                           const plotW = 620;
@@ -563,7 +597,6 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                               onMouseLeave={() => setHoveredDay(null)}
                               className="cursor-pointer"
                             >
-                              {/* Wider transparent hit target */}
                               <rect
                                 x={45 + idx * stepW}
                                 y={20}
@@ -578,9 +611,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                                 height={barH}
                                 rx={Math.min(6, barW / 2)}
                                 fill={fill}
-                                opacity={
-                                  hoveredDay && !isHovered ? 0.65 : 1
-                                }
+                                opacity={hoveredDay && !isHovered ? 0.65 : 1}
                               />
                               {showXLabel && (
                                 <text
@@ -591,7 +622,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                                   fontWeight={isHovered ? 700 : 500}
                                   fill={isHovered ? '#3D322C' : '#6D5D53'}
                                 >
-                                  {formatShortDate(day.date)}
+                                  {formatShortDate(day.date, isVi)}
                                 </text>
                               )}
                             </g>
@@ -609,17 +640,20 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                         <div className="flex items-center gap-2">
                           <Tag className="h-4 w-4 text-terracotta" />
                           <h3 className="font-display text-sm font-bold text-espresso">
-                            Focus Tag Distribution
+                            {t.tagDistribution}
                           </h3>
                         </div>
                         <span className="text-[11px] font-semibold text-mocha">
-                          {data.tagDistribution.length} categories
+                          {data.tagDistribution.length}{' '}
+                          {isVi ? 'nhóm' : 'categories'}
                         </span>
                       </div>
 
                       {data.tagDistribution.length === 0 ? (
                         <div className="mt-6 rounded-xl border border-dashed border-oak-dark/60 bg-cream/70 p-5 text-center text-xs text-mocha">
-                          Complete your first focus session to see time by tag.
+                          {isVi
+                            ? 'Hoàn thành phiên tập trung đầu tiên để xem phân bổ theo nhãn.'
+                            : 'Complete your first focus session to see time by tag.'}
                         </div>
                       ) : (
                         <div className="mt-3 space-y-2.5">
@@ -648,7 +682,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                                     </span>
                                   </div>
                                   <span className="font-bold tabular-nums text-espresso">
-                                    {formatMinutesShort(item.minutes)}{' '}
+                                    {formatMinutesShort(item.minutes, isVi)}{' '}
                                     <span className="font-normal text-mocha">
                                       ({pct}%)
                                     </span>
@@ -676,12 +710,13 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                         <div className="flex items-center gap-2">
                           <Sparkles className="h-4 w-4 text-sage-dark" />
                           <h3 className="font-display text-sm font-bold text-espresso">
-                            Peak Focus Hours Heatmap
+                            {t.peakHours}
                           </h3>
                         </div>
                         {peakHour && (
                           <span className="rounded-full bg-sage/25 px-2.5 py-0.5 text-[10px] font-bold text-sage-dark">
-                            Best: {formatHourLabel(peakHour.hour)}
+                            {isVi ? 'Tốt nhất' : 'Best'}:{' '}
+                            {formatHourLabel(peakHour.hour)}
                           </span>
                         )}
                       </div>
@@ -689,9 +724,11 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                       <p className="mt-1 text-[11px] text-mocha">
                         {hoveredHour
                           ? hoveredHour.sessions > 0
-                            ? `${formatHourLabel(hoveredHour.hour)}–${formatHourLabel((hoveredHour.hour + 1) % 24)} • ${hoveredHour.sessions} session(s) • ${formatMinutesShort(hoveredHour.totalMinutes)} • Integrity ${Math.round(hoveredHour.averageIntegrity)}/100`
-                            : `${formatHourLabel(hoveredHour.hour)} — No focus sessions logged at this hour yet.`
-                          : 'Each hour block reflects your average Focus Integrity Score.'}
+                            ? `${formatHourLabel(hoveredHour.hour)}–${formatHourLabel((hoveredHour.hour + 1) % 24)} • ${hoveredHour.sessions} ${isVi ? 'phiên' : 'session(s)'} • ${formatMinutesShort(hoveredHour.totalMinutes, isVi)} • ${t.integrity} ${Math.round(hoveredHour.averageIntegrity)}/100`
+                            : `${formatHourLabel(hoveredHour.hour)} — ${isVi ? 'Chưa có phiên nào trong giờ này.' : 'No focus sessions logged at this hour yet.'}`
+                          : isVi
+                            ? 'Mỗi ô giờ thể hiện điểm tập trung trung bình của bạn.'
+                            : 'Each hour block reflects your average Focus Integrity Score.'}
                       </p>
 
                       <div className="mt-3 grid grid-cols-6 gap-1.5 sm:grid-cols-8">
@@ -727,13 +764,14 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                         })}
                       </div>
 
-                      {/* Legend */}
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-mocha">
-                        <span>Integrity quality:</span>
+                        <span>
+                          {isVi ? 'Chất lượng tập trung:' : 'Integrity quality:'}
+                        </span>
                         <div className="flex items-center gap-2">
                           <span className="flex items-center gap-1">
                             <span className="h-2.5 w-2.5 rounded-xs border border-oak bg-cream" />
-                            None
+                            {isVi ? 'Trống' : 'None'}
                           </span>
                           <span className="flex items-center gap-1">
                             <span
@@ -772,17 +810,19 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                   <div className="rounded-2xl border border-oak bg-cream-soft p-4">
                     <div className="flex items-center justify-between">
                       <h3 className="font-display text-sm font-bold text-espresso">
-                        Recent Session History
+                        {t.sessionHistory}
                       </h3>
                       <span className="text-[11px] font-semibold text-mocha">
-                        {data.sessionHistory.length} logged
+                        {data.sessionHistory.length}{' '}
+                        {isVi ? 'phiên' : 'logged'}
                       </span>
                     </div>
 
                     {data.sessionHistory.length === 0 ? (
                       <div className="mt-3 rounded-xl border border-dashed border-oak-dark/60 bg-cream/70 p-6 text-center text-xs text-mocha">
-                        No sessions recorded in the last {rangeDays} days. Start
-                        a focus session with Bean to build your Deep Work log!
+                        {isVi
+                          ? `Chưa có phiên nào trong ${rangeDays} ngày qua. Hãy bắt đầu tập trung cùng Bean nhé!`
+                          : `No sessions recorded in the last ${rangeDays} days. Start a focus session with Bean to build your Deep Work log!`}
                       </div>
                     ) : (
                       <div className="mt-3 max-h-60 space-y-2 overflow-y-auto pr-1">
@@ -790,9 +830,10 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                           const tag = session.tagId
                             ? tagMap.get(session.tagId)
                             : undefined;
-                          const pill = getStatusPill(session.status);
+                          const pill = getStatusPill(session.status, isVi);
                           const scoreTone = getIntegrityTone(
-                            session.integrityScore
+                            session.integrityScore,
+                            isVi
                           );
 
                           return (
@@ -815,8 +856,8 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                                   )}
                                   <span className="rounded-full bg-oak/45 px-2 py-0.5 text-[10px] font-semibold text-mocha">
                                     {session.mode === 'FLOWTIME'
-                                      ? 'Flowtime'
-                                      : 'Countdown'}
+                                      ? t.flowtime
+                                      : t.countdown}
                                   </span>
                                   <span
                                     className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${pill.className}`}
@@ -827,13 +868,18 @@ export const StatsModal: React.FC<StatsModalProps> = ({
 
                                 <p className="mt-1 truncate text-xs font-bold text-espresso">
                                   {session.microIntention?.trim() ||
-                                    'Quiet Deep Work Session'}
+                                    (isVi
+                                      ? 'Phiên tập trung tĩnh lặng'
+                                      : 'Quiet Deep Work Session')}
                                 </p>
                                 <p className="text-[10px] text-mocha">
-                                  {formatShortDate(session.localDate)} at{' '}
+                                  {formatShortDate(session.localDate, isVi)}{' '}
+                                  {isVi ? 'lúc' : 'at'}{' '}
                                   {formatHourLabel(session.startHour)}
                                   {session.deepFocusEnabled
-                                    ? ' • Deep Focus Shield On'
+                                    ? isVi
+                                      ? ' • Bật Khiên Tập Trung'
+                                      : ' • Deep Focus Shield On'
                                     : ''}
                                 </p>
                               </div>
@@ -841,21 +887,24 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                               <div className="flex shrink-0 items-center gap-3 text-right">
                                 <div>
                                   <div className="font-display text-sm font-bold text-espresso">
-                                    {formatMinutesShort(session.actualMinutes)}
+                                    {formatMinutesShort(
+                                      session.actualMinutes,
+                                      isVi
+                                    )}
                                   </div>
                                   <div
                                     className={`text-[10px] font-bold ${scoreTone.textClass}`}
                                   >
-                                    Integrity {session.integrityScore}
+                                    {t.integrity} {session.integrityScore}
                                   </div>
                                 </div>
                                 <div className="min-w-[68px] rounded-xl bg-cream-soft px-2 py-1 text-[10px] font-bold text-mocha">
                                   <div className="text-espresso">
-                                    +{session.socksEarned} Socks
+                                    +{session.socksEarned} {t.socks}
                                   </div>
                                   {session.scarvesEarned > 0 && (
                                     <div className="text-terracotta-dark">
-                                      +{session.scarvesEarned} Scarf
+                                      +{session.scarvesEarned} {t.scarves}
                                     </div>
                                   )}
                                 </div>

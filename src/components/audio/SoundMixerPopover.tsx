@@ -39,9 +39,10 @@ import {
 } from '../../core/types';
 import { useFocusStore } from '../../core/store';
 import { soundEngine, type LocalPlaybackState } from '../../core/soundEngine';
+import { useT, type Translations } from '../../core/i18n';
 
 // ============================================================================
-// Cozy Focus — 100% Offline Sound Mixer Popover / Drawer
+// Cozy Focus — 100% Offline Sound Mixer Popover / Drawer (Bilingual EN / VI)
 // 8-Color Noise + 5 Ambient Foley + Binaural + SFX + 2-Tier Offline Music
 // ============================================================================
 
@@ -56,8 +57,8 @@ type MixerTab = 'noise' | 'ambience' | 'music';
 
 interface NoiseMeta {
   id: NoiseColor;
-  label: string;
-  hint: string;
+  labelKey: keyof Translations;
+  hintKey: keyof Translations;
   swatch: string;
   border: string;
 }
@@ -65,57 +66,57 @@ interface NoiseMeta {
 const NOISE_META: NoiseMeta[] = [
   {
     id: 'brown',
-    label: 'Brown (Red)',
-    hint: 'Deep -6 dB/oct warm rumble — ideal for coding & ADHD focus',
+    labelKey: 'noiseBrown',
+    hintKey: 'noiseBrownHint',
     swatch: '#8B5A3C',
     border: '#6E452C',
   },
   {
     id: 'pink',
-    label: 'Pink Noise',
-    hint: 'Balanced -3 dB/oct floor — soft waterfall & reading comfort',
+    labelKey: 'noisePink',
+    hintKey: 'noisePinkHint',
     swatch: '#E5989B',
     border: '#C97B7E',
   },
   {
     id: 'green',
-    label: 'Green Noise',
-    hint: '500 Hz forest wind — gentle natural outdoor masking',
+    labelKey: 'noiseGreen',
+    hintKey: 'noiseGreenHint',
     swatch: '#7B9E70',
     border: '#5F7F55',
   },
   {
     id: 'white',
-    label: 'White Noise',
-    hint: 'Flat 0 dB/oct spectrum — masks sudden office or street sounds',
+    labelKey: 'noiseWhite',
+    hintKey: 'noiseWhiteHint',
     swatch: '#F8F5F0',
     border: '#CFC3B2',
   },
   {
     id: 'black',
-    label: 'Black Noise',
-    hint: 'Ultra-low <120 Hz sub-rumble — quiet acoustic grounding',
+    labelKey: 'noiseBlack',
+    hintKey: 'noiseBlackHint',
     swatch: '#2D2725',
     border: '#1A1615',
   },
   {
     id: 'grey',
-    label: 'Grey Noise',
-    hint: 'Equal-loudness curve — balanced across human hearing',
+    labelKey: 'noiseGrey',
+    hintKey: 'noiseGreyHint',
     swatch: '#9A9691',
     border: '#78746F',
   },
   {
     id: 'blue',
-    label: 'Blue Noise',
-    hint: '+3 dB/oct crisp air — light afternoon alertness lift',
+    labelKey: 'noiseBlue',
+    hintKey: 'noiseBlueHint',
     swatch: '#6FA3C7',
     border: '#5082A5',
   },
   {
     id: 'violet',
-    label: 'Violet Noise',
-    hint: '+6 dB/oct soft shimmer — ear-safe gentle tinnitus masking',
+    labelKey: 'noiseViolet',
+    hintKey: 'noiseVioletHint',
     swatch: '#9D82C4',
     border: '#7D63A3',
   },
@@ -123,52 +124,48 @@ const NOISE_META: NoiseMeta[] = [
 
 interface AmbientMeta {
   id: AmbientLayer;
-  label: string;
-  hint: string;
+  labelKey: keyof Translations;
+  hintEn: string;
+  hintVi: string;
   icon: React.FC<{ className?: string }>;
 }
 
 const AMBIENT_META: AmbientMeta[] = [
   {
     id: 'rain',
-    label: 'Slow Rain on Window',
-    hint: 'Soft rain bed with gentle glass droplet taps',
+    labelKey: 'ambientRain',
+    hintEn: 'Soft rain bed with gentle glass droplet taps',
+    hintVi: 'Tiếng mưa dịu nhẹ xen lẫn hạt mưa gõ cửa kính',
     icon: CloudRain,
   },
   {
     id: 'fireplace',
-    label: 'Fireplace Crackle',
-    hint: 'Warm low hearth rumble with cozy ember pops',
+    labelKey: 'ambientFireplace',
+    hintEn: 'Warm low hearth rumble with cozy ember pops',
+    hintVi: 'Lửa sưởi trầm ấm cùng tiếng củi nổ tí tách êm tai',
     icon: Flame,
   },
   {
     id: 'ocean',
-    label: 'Ocean Waves',
-    hint: 'Slow 10-second coastal swells for steady breathing',
+    labelKey: 'ambientOcean',
+    hintEn: 'Slow 10-second coastal swells for steady breathing',
+    hintVi: 'Nhịp sóng biển dâng chậm mỗi 10 giây giúp điều hòa hơi thở',
     icon: Waves,
   },
   {
     id: 'cafe',
-    label: 'Distant Café Murmur',
-    hint: 'Warm room tone — zero intelligible speech to protect focus',
+    labelKey: 'ambientCafe',
+    hintEn: 'Warm room tone — zero intelligible speech to protect focus',
+    hintVi: 'Nền quán ấm áp — không có lời nói rõ chữ để bảo vệ trí nhớ',
     icon: Coffee,
   },
   {
     id: 'train',
-    label: 'Night Train Ride',
-    hint: 'Rhythmic soft rail clacks and warm cabin hum',
+    labelKey: 'ambientTrain',
+    hintEn: 'Rhythmic soft rail clacks and warm cabin hum',
+    hintVi: 'Nhịp bánh tàu đều đặn cùng tiếng khoang tàu êm ấm',
     icon: TrainFront,
   },
-];
-
-const BINAURAL_OPTIONS: {
-  id: BinauralMode;
-  label: string;
-  desc: string;
-}[] = [
-  { id: 'off', label: 'Off', desc: 'Pure acoustics' },
-  { id: 'beta14', label: '14 Hz Beta', desc: 'Logic & coding' },
-  { id: 'gamma40', label: '40 Hz Gamma', desc: 'Deep synthesis' },
 ];
 
 function formatClock(seconds: number): string {
@@ -189,8 +186,8 @@ function formatSizeMb(bytes: number): string {
   return mb >= 100 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
 }
 
-function shortenFolderPath(folderPath: string): string {
-  if (!folderPath) return 'Default Music Folder';
+function shortenFolderPath(folderPath: string, fallback: string): string {
+  if (!folderPath) return fallback;
   if (folderPath.length <= 42) return folderPath;
   const parts = folderPath.split(/[\\/]/).filter(Boolean);
   if (parts.length <= 2) return folderPath;
@@ -214,6 +211,9 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
   const soundscapePresets = useFocusStore((s) => s.soundscapePresets);
   const saveSoundscapePreset = useFocusStore((s) => s.saveSoundscapePreset);
   const deleteSoundscapePreset = useFocusStore((s) => s.deleteSoundscapePreset);
+
+  const { lang, t } = useT();
+  const isVi = lang === 'vi';
 
   const isOpen = isOpenProp ?? activeSheet === 'sound';
   const handleClose = useCallback(() => {
@@ -240,19 +240,16 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
   const bpmPersistTimerRef = useRef<number | null>(null);
   const isFirstRenderRef = useRef(true);
 
-  // Sync Lo-fi BPM from settings into soundEngine
   useEffect(() => {
     const safeBpm = Math.max(60, Math.min(90, settings.lofiBpm || 70));
     setBpmDraft(safeBpm);
     soundEngine.setLofiBpm(safeBpm);
   }, [settings.lofiBpm]);
 
-  // Keep soundEngine local tracks synced with store
   useEffect(() => {
     soundEngine.setLocalTracks(localTracks);
   }, [localTracks]);
 
-  // Subscribe to local deck playback state & reflect auto-advances back to store
   useEffect(() => {
     const unsubPlayback = soundEngine.subscribeLocalPlayback((snapshot) => {
       setLocalPlayback(snapshot);
@@ -275,7 +272,6 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
     };
   }, [updateMixer]);
 
-  // Sync Zustand mixer -> soundEngine + debounced SQLite persistence
   useEffect(() => {
     soundEngine.applyMixerState(mixer);
 
@@ -292,7 +288,6 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
       if (window.focusApi) {
         void window.focusApi.updateSetting('lastSoundMixer', {
           ...mixer,
-          // Keep offline Lo-fi ready on next launch; pause local folder tracks on cold boot
           musicPlaying:
             mixer.musicSource === 'GENERATIVE_LOFI' ? mixer.musicPlaying : false,
         });
@@ -306,7 +301,6 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
     };
   }, [mixer]);
 
-  // Close on Escape key
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -328,6 +322,24 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
     if (mixer.musicPlaying && mixer.musicSource !== 'NONE') count++;
     return count;
   }, [mixer]);
+
+  const binauralOptions: { id: BinauralMode; label: string; desc: string }[] = [
+    {
+      id: 'off',
+      label: t.binauralOff,
+      desc: isVi ? 'Âm thanh thuần' : 'Pure acoustics',
+    },
+    {
+      id: 'beta14',
+      label: '14 Hz Beta',
+      desc: isVi ? 'Logic & lập trình' : 'Logic & coding',
+    },
+    {
+      id: 'gamma40',
+      label: '40 Hz Gamma',
+      desc: isVi ? 'Tổng hợp sâu' : 'Deep synthesis',
+    },
+  ];
 
   const setNoise = (color: NoiseColor, val: number) => {
     void soundEngine.unlock();
@@ -454,7 +466,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
           {/* Cozy Drawer / Popover Panel */}
           <motion.aside
             role="dialog"
-            aria-label="Cozy Sound Mixer"
+            aria-label={isVi ? 'Bộ trộn âm thanh' : 'Cozy Sound Mixer'}
             initial={{ opacity: 0, x: 24, scale: 0.98 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: 24, scale: 0.98 }}
@@ -471,14 +483,16 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="font-display text-base font-bold text-espresso">
-                        Acoustic & Music Mixer
+                        {isVi ? 'Bộ trộn Âm thanh & Nhạc' : 'Acoustic & Music Mixer'}
                       </h2>
                       <span className="rounded-full bg-sage/25 px-2 py-0.5 text-[11px] font-bold text-sage-dark">
-                        {activeLayerCount} active
+                        {activeLayerCount} {isVi ? 'đang bật' : 'active'}
                       </span>
                     </div>
                     <p className="text-[11px] text-mocha">
-                      100% offline acoustics + Rhodes Lo-fi & local music
+                      {isVi
+                        ? '100% âm thanh offline + Rhodes Lo-fi & nhạc máy'
+                        : '100% offline acoustics + Rhodes Lo-fi & local music'}
                     </p>
                   </div>
                 </div>
@@ -487,7 +501,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                   <button
                     type="button"
                     onClick={() => updateMixer({ muted: !mixer.muted })}
-                    title={mixer.muted ? 'Unmute All Audio' : 'Mute All Audio'}
+                    title={mixer.muted ? t.unmute : t.mute}
                     className={`flex h-8 w-8 items-center justify-center rounded-xl border transition-colors ${
                       mixer.muted
                         ? 'border-terracotta/50 bg-terracotta text-white'
@@ -503,7 +517,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                   <button
                     type="button"
                     onClick={handleResetMix}
-                    title="Reset all sound layers to 0"
+                    title={t.resetMix}
                     className="flex h-8 w-8 items-center justify-center rounded-xl border border-oak bg-cream text-mocha transition-colors hover:bg-oak/50 hover:text-espresso"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -511,7 +525,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                   <button
                     type="button"
                     onClick={handleClose}
-                    title="Close Sound Mixer"
+                    title={t.close}
                     className="flex h-8 w-8 items-center justify-center rounded-xl border border-oak bg-cream text-mocha transition-colors hover:bg-oak/50 hover:text-espresso"
                   >
                     <X className="h-4 w-4" />
@@ -522,7 +536,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
               {/* Master Volume Bar */}
               <div className="mt-3 flex items-center gap-3 rounded-2xl border border-oak/70 bg-cream px-3 py-2">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-mocha">
-                  Master
+                  {isVi ? 'Tổng' : 'Master'}
                 </span>
                 <input
                   type="range"
@@ -535,11 +549,13 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                     const v = Number(e.target.value);
                     updateMixer({ masterVolume: v, muted: v === 0 });
                   }}
-                  aria-label="Master Volume"
+                  aria-label={t.masterVolume}
                   className="h-1.5 flex-1 cursor-pointer accent-terracotta"
                 />
-                <span className="w-9 text-right text-xs font-bold tabular-nums text-espresso">
-                  {mixer.muted ? 'Mute' : `${Math.round(mixer.masterVolume * 100)}%`}
+                <span className="w-11 text-right text-xs font-bold tabular-nums text-espresso">
+                  {mixer.muted
+                    ? t.mute
+                    : `${Math.round(mixer.masterVolume * 100)}%`}
                 </span>
               </div>
 
@@ -547,7 +563,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <span className="mr-0.5 flex items-center gap-1 text-[11px] font-bold text-mocha">
                   <Bookmark className="h-3 w-3" />
-                  Presets:
+                  {t.presets}:
                 </span>
 
                 {soundscapePresets.map((preset) => (
@@ -565,7 +581,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                     <button
                       type="button"
                       onClick={() => void deleteSoundscapePreset(preset.id)}
-                      title={`Delete ${preset.name}`}
+                      title={`${t.delete} ${preset.name}`}
                       className="px-1.5 py-0.5 text-mocha/60 transition-colors hover:bg-terracotta/15 hover:text-terracotta"
                     >
                       <X className="h-3 w-3" />
@@ -575,7 +591,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
 
                 {soundscapePresets.length === 0 && !showPresetForm && (
                   <span className="text-[11px] italic text-mocha/80">
-                    None saved yet
+                    {isVi ? 'Chưa có preset' : 'None saved yet'}
                   </span>
                 )}
 
@@ -586,7 +602,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                     className="inline-flex items-center gap-1 rounded-full border border-dashed border-oak-dark bg-cream/70 px-2.5 py-0.5 text-[11px] font-bold text-mocha transition-colors hover:border-terracotta hover:text-terracotta"
                   >
                     <Save className="h-3 w-3" />
-                    Save Mix
+                    {t.savePreset}
                   </button>
                 ) : (
                   <form
@@ -597,7 +613,9 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                       type="text"
                       value={presetName}
                       onChange={(e) => setPresetName(e.target.value)}
-                      placeholder="e.g. Rainy Deep Code"
+                      placeholder={
+                        isVi ? 'VD: Code Ngày Mưa' : 'e.g. Rainy Deep Code'
+                      }
                       maxLength={32}
                       autoFocus
                       className="flex-1 rounded-xl border border-oak bg-cream px-2.5 py-1 text-xs text-espresso outline-none focus:border-terracotta"
@@ -606,7 +624,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                       type="submit"
                       className="rounded-xl bg-terracotta px-2.5 py-1 text-xs font-bold text-white hover:bg-terracotta-dark"
                     >
-                      Save
+                      {t.save}
                     </button>
                     <button
                       type="button"
@@ -616,7 +634,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                       }}
                       className="rounded-xl border border-oak px-2 py-1 text-xs font-semibold text-mocha hover:bg-oak/40"
                     >
-                      Cancel
+                      {t.cancel}
                     </button>
                   </form>
                 )}
@@ -625,14 +643,14 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
 
             {/* 3 Crisp Navigation Tabs */}
             <nav
-              aria-label="Sound Mixer Sections"
+              aria-label={isVi ? 'Mục trộn âm' : 'Sound Mixer Sections'}
               className="grid grid-cols-3 gap-1.5 border-b border-oak/70 bg-cream-soft/50 px-4 py-2"
             >
               {(
                 [
-                  { id: 'music', label: 'Music (2)', icon: Music },
-                  { id: 'noise', label: 'Noise (8)', icon: Sparkles },
-                  { id: 'ambience', label: 'Ambience', icon: CloudRain },
+                  { id: 'music', label: t.musicTab, icon: Music },
+                  { id: 'noise', label: t.noiseTab, icon: Sparkles },
+                  { id: 'ambience', label: t.ambienceTab, icon: CloudRain },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -657,14 +675,14 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
 
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto px-5 py-4">
-              {/* ============================================================
-                  TAB 1: 8-COLOR ACOUSTIC NOISE SPECTRUM
-                 ============================================================ */}
+              {/* TAB 1: 8-COLOR ACOUSTIC NOISE SPECTRUM */}
               {tab === 'noise' && (
                 <div className="space-y-2.5">
                   {NOISE_META.map((item) => {
                     const value = mixer.noise[item.id] ?? 0;
                     const isActive = value > 0.01;
+                    const label = t[item.labelKey];
+                    const hint = t[item.hintKey];
                     return (
                       <div
                         key={item.id}
@@ -684,7 +702,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                               }}
                             />
                             <span className="font-display text-sm font-bold text-espresso">
-                              {item.label}
+                              {label}
                             </span>
                           </div>
                           <span
@@ -696,7 +714,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                           </span>
                         </div>
                         <p className="mt-0.5 text-[11px] leading-snug text-mocha">
-                          {item.hint}
+                          {hint}
                         </p>
                         <input
                           type="range"
@@ -707,7 +725,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                           onChange={(e) =>
                             setNoise(item.id, Number(e.target.value))
                           }
-                          aria-label={`${item.label} volume`}
+                          aria-label={label}
                           className="mt-2 h-1.5 w-full cursor-pointer accent-terracotta"
                         />
                       </div>
@@ -716,17 +734,15 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                 </div>
               )}
 
-              {/* ============================================================
-                  TAB 2: 5 FOLEY AMBIENCE + BINAURAL BEATS + SFX
-                 ============================================================ */}
+              {/* TAB 2: 5 FOLEY AMBIENCE + BINAURAL BEATS + SFX */}
               {tab === 'ambience' && (
                 <div className="space-y-4">
-                  {/* 5 Environmental Foley Layers */}
                   <div className="space-y-2.5">
                     {AMBIENT_META.map((item) => {
                       const Icon = item.icon;
                       const value = mixer.ambient[item.id] ?? 0;
                       const isActive = value > 0.01;
+                      const label = t[item.labelKey];
                       return (
                         <div
                           key={item.id}
@@ -744,7 +760,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                                 }`}
                               />
                               <span className="font-display text-sm font-bold text-espresso">
-                                {item.label}
+                                {label}
                               </span>
                             </div>
                             <span
@@ -756,7 +772,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                             </span>
                           </div>
                           <p className="mt-0.5 text-[11px] leading-snug text-mocha">
-                            {item.hint}
+                            {isVi ? item.hintVi : item.hintEn}
                           </p>
                           <input
                             type="range"
@@ -767,7 +783,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                             onChange={(e) =>
                               setAmbient(item.id, Number(e.target.value))
                             }
-                            aria-label={`${item.label} volume`}
+                            aria-label={label}
                             className="mt-2 h-1.5 w-full cursor-pointer accent-sage-dark"
                           />
                         </div>
@@ -781,20 +797,19 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                       <div className="flex items-center gap-2">
                         <Headphones className="h-4 w-4 text-terracotta" />
                         <h3 className="font-display text-sm font-bold text-espresso">
-                          Binaural Focus Carrier
+                          {t.binauralBeats}
                         </h3>
                       </div>
                       <span className="rounded-full bg-honey/45 px-2 py-0.5 text-[10px] font-bold text-espresso">
-                        Headphones • -28 dB
+                        {isVi ? 'Tai nghe • -28 dB' : 'Headphones • -28 dB'}
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] text-mocha">
-                      Gentle stereo sine carrier (200 Hz L / 200+Δ Hz R) mixed
-                      softly underneath your soundscape.
+                      {t.binauralHeadphoneHint}
                     </p>
 
                     <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                      {BINAURAL_OPTIONS.map((opt) => {
+                      {binauralOptions.map((opt) => {
                         const selected = mixer.binauralMode === opt.id;
                         return (
                           <button
@@ -831,7 +846,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                     {mixer.binauralMode !== 'off' && (
                       <div className="mt-2.5 flex items-center gap-2.5">
                         <span className="text-[11px] font-semibold text-mocha">
-                          Depth
+                          {isVi ? 'Độ sâu' : 'Depth'}
                         </span>
                         <input
                           type="range"
@@ -844,7 +859,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                               binauralVolume: Number(e.target.value),
                             })
                           }
-                          aria-label="Binaural depth"
+                          aria-label={isVi ? 'Độ sâu sóng não' : 'Binaural depth'}
                           className="h-1.5 flex-1 cursor-pointer accent-terracotta"
                         />
                         <span className="w-8 text-right text-[11px] font-bold tabular-nums text-espresso">
@@ -860,7 +875,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                       <div className="flex items-center gap-2">
                         <Bell className="h-4 w-4 text-sage-dark" />
                         <h3 className="font-display text-sm font-bold text-espresso">
-                          Cozy Companion SFX
+                          {isVi ? 'Hiệu ứng Đồng hành (SFX)' : 'Cozy Companion SFX'}
                         </h3>
                       </div>
                       <span className="text-[11px] font-bold tabular-nums text-mocha">
@@ -872,10 +887,12 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                       <div className="flex items-center justify-between rounded-xl border border-oak/70 bg-cream px-3 py-2">
                         <div>
                           <div className="text-xs font-bold text-espresso">
-                            Knitting Needle Clicks
+                            {t.sfxKnitting}
                           </div>
                           <div className="text-[11px] text-mocha">
-                            Soft humanized bamboo clicks while focusing
+                            {isVi
+                              ? 'Tiếng kim đan tre êm nhẹ khi đang tập trung'
+                              : 'Soft humanized bamboo clicks while focusing'}
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -887,7 +904,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                             }}
                             className="rounded-lg border border-oak px-2 py-1 text-[10px] font-bold text-mocha hover:bg-oak/40 hover:text-espresso"
                           >
-                            Test
+                            {isVi ? 'Thử' : 'Test'}
                           </button>
                           <button
                             type="button"
@@ -916,10 +933,12 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                       <div className="flex items-center justify-between rounded-xl border border-oak/70 bg-cream px-3 py-2">
                         <div>
                           <div className="text-xs font-bold text-espresso">
-                            Kalimba Completion Chime
+                            {t.sfxChime}
                           </div>
                           <div className="text-[11px] text-mocha">
-                            Warm pentatonic pluck when a session ends
+                            {isVi
+                              ? 'Âm đàn Kalimba ấm áp khi kết thúc phiên'
+                              : 'Warm pentatonic pluck when a session ends'}
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -931,7 +950,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                             }}
                             className="rounded-lg border border-oak px-2 py-1 text-[10px] font-bold text-mocha hover:bg-oak/40 hover:text-espresso"
                           >
-                            Test
+                            {isVi ? 'Thử' : 'Test'}
                           </button>
                           <button
                             type="button"
@@ -959,7 +978,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
 
                       <div className="flex items-center gap-2.5 pt-1">
                         <span className="text-[11px] font-semibold text-mocha">
-                          SFX Level
+                          {isVi ? 'Mức SFX' : 'SFX Level'}
                         </span>
                         <input
                           type="range"
@@ -970,7 +989,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                           onChange={(e) =>
                             updateMixer({ sfxVolume: Number(e.target.value) })
                           }
-                          aria-label="SFX Volume"
+                          aria-label={isVi ? 'Âm lượng SFX' : 'SFX Volume'}
                           className="h-1.5 flex-1 cursor-pointer accent-sage-dark"
                         />
                       </div>
@@ -979,25 +998,26 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                 </div>
               )}
 
-              {/* ============================================================
-                  TAB 3: 2-TIER 100% OFFLINE MUSIC PLAYER
-                 ============================================================ */}
+              {/* TAB 3: 2-TIER 100% OFFLINE MUSIC PLAYER */}
               {tab === 'music' && (
                 <div className="space-y-3.5">
-                  {/* 2 Offline Tiers Selector */}
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
                         {
                           id: 'GENERATIVE_LOFI',
-                          title: 'Offline Rhodes Lo-fi',
-                          sub: 'Default • 100% Offline Synth',
+                          title: t.offlineLofi,
+                          sub: isVi
+                            ? 'Mặc định • Synth 100% Offline'
+                            : 'Default • 100% Offline Synth',
                           icon: Disc3,
                         },
                         {
                           id: 'LOCAL_FOLDER',
-                          title: 'Local Music Folder',
-                          sub: `${localTracks.length} track${localTracks.length === 1 ? '' : 's'} • Byte-Range`,
+                          title: t.localFolder,
+                          sub: isVi
+                            ? `${localTracks.length} bài • Phát trực tiếp`
+                            : `${localTracks.length} track${localTracks.length === 1 ? '' : 's'} • Byte-Range`,
                           icon: FolderOpen,
                         },
                       ] as const
@@ -1044,7 +1064,15 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                         localTracks.length === 0
                       }
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-terracotta text-white shadow-xs transition-colors hover:bg-terracotta-dark disabled:cursor-not-allowed disabled:opacity-45"
-                      title={mixer.musicPlaying ? 'Pause Music' : 'Play Music'}
+                      title={
+                        mixer.musicPlaying
+                          ? isVi
+                            ? 'Tạm dừng nhạc'
+                            : 'Pause Music'
+                          : isVi
+                            ? 'Phát nhạc'
+                            : 'Play Music'
+                      }
                     >
                       {mixer.musicPlaying ? (
                         <Pause className="h-4 w-4" />
@@ -1055,7 +1083,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                     <div className="flex-1">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="font-bold text-espresso">
-                          Music Level
+                          {isVi ? 'Âm lượng nhạc' : 'Music Level'}
                         </span>
                         <span className="font-bold tabular-nums text-mocha">
                           {Math.round(mixer.musicVolume * 100)}%
@@ -1071,27 +1099,29 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                           void soundEngine.unlock();
                           updateMixer({ musicVolume: Number(e.target.value) });
                         }}
-                        aria-label="Music Volume"
+                        aria-label={isVi ? 'Âm lượng nhạc' : 'Music Volume'}
                         className="mt-1 h-1.5 w-full cursor-pointer accent-terracotta"
                       />
                     </div>
                   </div>
 
-                  {/* -------- TIER 1: OFFLINE GENERATIVE LO-FI SYNTH -------- */}
+                  {/* TIER 1: OFFLINE GENERATIVE LO-FI SYNTH */}
                   {mixer.musicSource !== 'LOCAL_FOLDER' && (
                     <div className="space-y-3 rounded-2xl border border-oak bg-cream-soft p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <span className="inline-flex items-center gap-1 rounded-full bg-sage/25 px-2 py-0.5 text-[10px] font-bold text-sage-dark">
-                            Default • 100% Offline Synth
+                            {isVi
+                              ? 'Mặc định • 100% Offline'
+                              : 'Default • 100% Offline Synth'}
                           </span>
                           <h3 className="mt-1.5 font-display text-sm font-bold text-espresso">
-                            Cozy Rhodes Lo-fi • {bpmDraft} BPM
+                            {t.offlineLofi} • {bpmDraft} {t.bpm}
                           </h3>
                           <p className="mt-1 text-xs leading-relaxed text-mocha">
-                            Procedural warm electric piano 7th & 9th chords with
-                            gentle tape echo, soft sub-bass, and subtle vinyl
-                            crackle — zero internet required.
+                            {isVi
+                              ? 'Đàn điện Rhodes ấm áp hòa âm 7th & 9th cùng tiếng băng đĩa than dịu nhẹ — chạy mượt mà không cần internet.'
+                              : 'Procedural warm electric piano 7th & 9th chords with gentle tape echo, soft sub-bass, and subtle vinyl crackle — zero internet required.'}
                           </p>
                         </div>
                         <div
@@ -1111,10 +1141,10 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                         <div className="flex items-center justify-between text-xs">
                           <span className="flex items-center gap-1.5 font-bold text-espresso">
                             <Gauge className="h-3.5 w-3.5 text-terracotta" />
-                            Tempo (BPM)
+                            {isVi ? 'Nhịp điệu (BPM)' : 'Tempo (BPM)'}
                           </span>
                           <span className="rounded-full bg-honey/45 px-2 py-0.5 text-[11px] font-bold tabular-nums text-espresso">
-                            {bpmDraft} BPM
+                            {bpmDraft} {t.bpm}
                           </span>
                         </div>
                         <input
@@ -1126,25 +1156,29 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                           onChange={(e) =>
                             handleLofiBpmChange(Number(e.target.value))
                           }
-                          aria-label="Lo-fi tempo BPM"
+                          aria-label="Lo-fi BPM"
                           className="mt-2 h-1.5 w-full cursor-pointer accent-terracotta"
                         />
                         <div className="mt-1 flex justify-between text-[10px] text-mocha">
-                          <span>60 Slow</span>
-                          <span>70 Cozy</span>
-                          <span>90 Upbeat</span>
+                          <span>{isVi ? '60 Chậm rãi' : '60 Slow'}</span>
+                          <span>{isVi ? '70 Êm dịu' : '70 Cozy'}</span>
+                          <span>{isVi ? '90 Nhịp nhàng' : '90 Upbeat'}</span>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between rounded-xl border border-oak/70 bg-cream px-3 py-2 text-xs">
                         <span className="font-semibold text-mocha">
-                          Status:{' '}
+                          {isVi ? 'Trạng thái: ' : 'Status: '}
                           <strong className="text-espresso">
                             {mixer.muted
-                              ? 'Muted'
+                              ? t.mute
                               : mixer.musicPlaying
-                                ? 'Playing cozy Rhodes chords…'
-                                : 'Paused — press Play above'}
+                                ? isVi
+                                  ? 'Đang chơi hợp âm Rhodes ấm áp…'
+                                  : 'Playing cozy Rhodes chords…'
+                                : isVi
+                                  ? 'Tạm dừng — nhấn Phát ở trên'
+                                  : 'Paused — press Play above'}
                           </strong>
                         </span>
                         <button
@@ -1152,33 +1186,43 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                           onClick={toggleMusicPlay}
                           className="rounded-lg bg-espresso px-2.5 py-1 text-[11px] font-bold text-cream hover:bg-espresso/90"
                         >
-                          {mixer.musicPlaying ? 'Pause' : 'Play Lo-fi'}
+                          {mixer.musicPlaying
+                            ? isVi
+                              ? 'Tạm dừng'
+                              : 'Pause'
+                            : isVi
+                              ? 'Phát Lo-fi'
+                              : 'Play Lo-fi'}
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* -------- TIER 2: LOCAL MUSIC FOLDER STREAMER -------- */}
+                  {/* TIER 2: LOCAL MUSIC FOLDER STREAMER */}
                   {mixer.musicSource === 'LOCAL_FOLDER' && (
                     <div className="space-y-3">
-                      {/* Folder Header + Pick Button */}
                       <div className="flex items-center justify-between gap-2 rounded-2xl border border-oak bg-cream-soft p-3">
                         <div className="min-w-0 flex-1">
                           <div className="text-[10px] font-bold uppercase tracking-wider text-mocha">
-                            Local Music Folder (Byte-Range Streaming)
+                            {isVi
+                              ? 'Thư mục nhạc máy (Phát Byte-Range nhẹ RAM)'
+                              : 'Local Music Folder (Byte-Range Streaming)'}
                           </div>
                           <div
                             className="truncate text-xs font-semibold text-espresso"
                             title={musicFolderPath}
                           >
-                            {shortenFolderPath(musicFolderPath)}
+                            {shortenFolderPath(
+                              musicFolderPath,
+                              isVi ? 'Thư mục nhạc mặc định' : 'Default Music Folder'
+                            )}
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => void refreshLocalTracks()}
-                            title="Rescan folder"
+                            title={t.rescan}
                             className="flex h-8 w-8 items-center justify-center rounded-xl border border-oak bg-cream text-mocha hover:bg-oak/40 hover:text-espresso"
                           >
                             <RefreshCw className="h-3.5 w-3.5" />
@@ -1189,12 +1233,11 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                             className="inline-flex items-center gap-1.5 rounded-xl bg-espresso px-3 py-1.5 text-xs font-bold text-cream hover:bg-espresso/90"
                           >
                             <FolderOpen className="h-3.5 w-3.5" />
-                            Pick Folder
+                            {t.pickFolder}
                           </button>
                         </div>
                       </div>
 
-                      {/* Gentle Non-Blocking Notice (e.g. .m4a codec skipped) */}
                       {localPlayback.notice && (
                         <div className="flex items-start gap-2 rounded-2xl border border-terracotta/40 bg-terracotta/10 px-3 py-2.5 text-xs text-espresso">
                           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
@@ -1205,14 +1248,13 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                             type="button"
                             onClick={() => soundEngine.clearLocalNotice()}
                             className="text-mocha hover:text-espresso"
-                            title="Dismiss notice"
+                            title={t.dismiss}
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       )}
 
-                      {/* Active Track Transport + Scrubber */}
                       {localTracks.length > 0 ? (
                         <div className="rounded-2xl border border-oak bg-cream-soft p-3">
                           <div className="flex items-center justify-between gap-2">
@@ -1224,10 +1266,14 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                               <div className="mt-0.5 flex items-center gap-2 text-[10px] text-mocha">
                                 <span>
                                   {localPlayback.isCrossfading
-                                    ? 'Crossfading (2s)…'
+                                    ? isVi
+                                      ? 'Đang chuyển bài (2s)…'
+                                      : 'Crossfading (2s)…'
                                     : localPlayback.isBuffering
-                                      ? 'Streaming…'
-                                      : '2s Crossfade Ready'}
+                                      ? isVi
+                                        ? 'Đang nạp luồng…'
+                                        : 'Streaming…'
+                                      : t.crossfade2s}
                                 </span>
                                 {localPlayback.activeTrack && (
                                   <span>
@@ -1248,7 +1294,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                                     localShuffle: !mixer.localShuffle,
                                   })
                                 }
-                                title="Toggle Shuffle"
+                                title={t.shuffle}
                                 className={`flex h-7 w-7 items-center justify-center rounded-lg border transition-colors ${
                                   mixer.localShuffle
                                     ? 'border-terracotta bg-terracotta/15 text-terracotta'
@@ -1260,7 +1306,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                               <button
                                 type="button"
                                 onClick={() => soundEngine.prevLocalTrack()}
-                                title="Previous track"
+                                title={isVi ? 'Bài trước' : 'Previous track'}
                                 className="flex h-7 w-7 items-center justify-center rounded-lg border border-oak bg-cream text-espresso hover:bg-oak/40"
                               >
                                 <SkipBack className="h-3.5 w-3.5" />
@@ -1268,7 +1314,11 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                               <button
                                 type="button"
                                 onClick={() => soundEngine.nextLocalTrack()}
-                                title="Next track (2s crossfade)"
+                                title={
+                                  isVi
+                                    ? 'Bài tiếp (chuyển mượt 2s)'
+                                    : 'Next track (2s crossfade)'
+                                }
                                 className="flex h-7 w-7 items-center justify-center rounded-lg border border-oak bg-cream text-espresso hover:bg-oak/40"
                               >
                                 <SkipForward className="h-3.5 w-3.5" />
@@ -1276,7 +1326,6 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                             </div>
                           </div>
 
-                          {/* Seek Bar */}
                           <div className="mt-2.5 flex items-center gap-2">
                             <span className="w-11 text-[10px] font-bold tabular-nums text-mocha">
                               {formatClock(localPlayback.currentTime)}
@@ -1300,7 +1349,7 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                                   Number(e.target.value)
                                 )
                               }
-                              aria-label="Seek local track"
+                              aria-label={isVi ? 'Tua bài nhạc' : 'Seek local track'}
                               className="h-1.5 flex-1 cursor-pointer accent-terracotta disabled:opacity-40"
                             />
                             <span className="w-11 text-right text-[10px] font-bold tabular-nums text-mocha">
@@ -1308,7 +1357,6 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                             </span>
                           </div>
 
-                          {/* Track List */}
                           <div className="mt-3 max-h-48 space-y-1 overflow-y-auto pr-1">
                             {localTracks.map((track, idx) => {
                               const isCurrent =
@@ -1338,7 +1386,9 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                                   </span>
                                   <span className="shrink-0 rounded-md bg-oak/45 px-1.5 py-0.5 text-[10px] font-semibold text-mocha">
                                     {isFailed
-                                      ? 'skipped'
+                                      ? isVi
+                                        ? 'bỏ qua'
+                                        : 'skipped'
                                       : `${track.extension.replace('.', '')} • ${formatSizeMb(track.sizeBytes)}`}
                                   </span>
                                 </button>
@@ -1349,13 +1399,26 @@ export const SoundMixerPopover: React.FC<SoundMixerPopoverProps> = ({
                       ) : (
                         <div className="rounded-2xl border border-dashed border-oak-dark bg-cream-soft/60 p-5 text-center">
                           <p className="font-display text-xs font-bold text-espresso">
-                            No local audio files found in this folder
+                            {isVi
+                              ? 'Không tìm thấy file nhạc trong thư mục này'
+                              : 'No local audio files found in this folder'}
                           </p>
                           <p className="mt-1 text-[11px] text-mocha">
-                            Click <strong>Pick Folder</strong> to select any
-                            Windows folder containing <code>.mp3</code>,{' '}
-                            <code>.ogg</code>, <code>.wav</code>, or{' '}
-                            <code>.m4a</code> mixes.
+                            {isVi ? (
+                              <>
+                                Nhấn <strong>{t.pickFolder}</strong> để chọn thư
+                                mục chứa file <code>.mp3</code>,{' '}
+                                <code>.ogg</code>, <code>.wav</code> hoặc{' '}
+                                <code>.m4a</code>.
+                              </>
+                            ) : (
+                              <>
+                                Click <strong>{t.pickFolder}</strong> to select
+                                any folder containing <code>.mp3</code>,{' '}
+                                <code>.ogg</code>, <code>.wav</code>, or{' '}
+                                <code>.m4a</code> mixes.
+                              </>
+                            )}
                           </p>
                         </div>
                       )}

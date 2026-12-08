@@ -4,11 +4,14 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  CloudRain,
   Copy,
   Database,
   Download,
+  Flower2,
   FolderOpen,
   Gauge,
+  Globe,
   HardDrive,
   KeyRound,
   Loader2,
@@ -16,12 +19,15 @@ import {
   Music,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Settings,
   Shield,
   ShieldCheck,
   SlidersHorizontal,
+  Snowflake,
+  Sparkles,
   Sun,
   Trash2,
   Unlock,
@@ -30,16 +36,21 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AppLanguage,
   BlockedAppRule,
   CircadianOverride,
   OpenAppInfo,
+  VfxQuality,
+  WeatherEffect,
 } from '../../core/types';
 import { useFocusStore } from '../../core/store';
 import { soundEngine } from '../../core/soundEngine';
+import { useT } from '../../core/i18n';
+import { triggerOpenLicenseModal } from '../LicenseComplianceNotice';
 
 // ============================================================================
-// Cozy Focus — Settings Modal
-// Personalize (User Custom Params), Deep Focus Shield, Offline Audio, Backup
+// Cozy Focus — Settings Modal (Full Bilingual EN / VI)
+// Personalize (Language + Custom Params), Deep Focus Shield, Offline Audio, Data
 // ============================================================================
 
 export interface SettingsModalProps {
@@ -62,21 +73,35 @@ const BROWSER_PROCESSES = new Set([
 ]);
 
 const DEFAULT_BROWSER_REGEX = 'YouTube|Facebook|TikTok|Instagram|Reddit';
-
-const CIRCADIAN_OPTIONS: {
-  id: CircadianOverride;
-  label: string;
-  sub: string;
-}[] = [
-  { id: 'auto', label: 'Auto', sub: 'Local time' },
-  { id: 'dawn', label: 'Dawn', sub: 'Soft peach' },
-  { id: 'morning', label: 'Morning', sub: 'Crisp sunlit' },
-  { id: 'afternoon', label: 'Afternoon', sub: 'Warm daylight' },
-  { id: 'golden', label: 'Golden Hour', sub: 'Amber glow' },
-  { id: 'night', label: 'Cozy Night', sub: 'Lamp glow' },
-];
-
 const FLOWTIME_RATIOS = [3, 4, 5, 6, 7, 8] as const;
+const RULE_MUTATION_COST = 2000;
+
+function parseRegexTokens(regex: string | null | undefined): string[] {
+  if (!regex || !regex.trim()) return [];
+  return regex
+    .split('|')
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+function getLocalTodayIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getRemainingFreeDays(freeUntilDate?: string | null): number | null {
+  if (!freeUntilDate) return null;
+  const todayStr = getLocalTodayIso();
+  const [ty, tm, td] = todayStr.split('-').map(Number);
+  const [fy, fm, fd] = freeUntilDate.split('-').map(Number);
+  if (!ty || !tm || !td || !fy || !fm || !fd) return null;
+  const todayUtc = Date.UTC(ty, tm - 1, td);
+  const freeUtc = Date.UTC(fy, fm - 1, fd);
+  return Math.round((freeUtc - todayUtc) / 86_400_000);
+}
 
 function normalizeProcessName(raw: string): string {
   const trimmed = raw.trim();
@@ -102,18 +127,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const setActiveSheet = useFocusStore((s) => s.setActiveSheet);
   const profile = useFocusStore((s) => s.profile);
   const blockedApps = useFocusStore((s) => s.blockedApps);
-  const saveBlockedApps = useFocusStore((s) => s.saveBlockedApps);
+  const addOrMergeBlockedApp = useFocusStore((s) => s.addOrMergeBlockedApp);
+  const mutateBlockedRule = useFocusStore((s) => s.mutateBlockedRule);
   const musicFolderPath = useFocusStore((s) => s.musicFolderPath);
   const localTracks = useFocusStore((s) => s.localTracks);
   const selectLocalMusicFolder = useFocusStore((s) => s.selectLocalMusicFolder);
   const refreshLocalTracks = useFocusStore((s) => s.refreshLocalTracks);
   const settings = useFocusStore((s) => s.settings);
+  const systemTheme = useFocusStore((s) => s.systemTheme);
   const updateSetting = useFocusStore((s) => s.updateSetting);
   const updateSettings = useFocusStore((s) => s.updateSettings);
   const updateUserCustomParams = useFocusStore((s) => s.updateUserCustomParams);
   const isPortable = useFocusStore((s) => s.isPortable);
   const dataDirectory = useFocusStore((s) => s.dataDirectory);
   const applyBootstrap = useFocusStore((s) => s.applyBootstrap);
+
+  const { lang, t } = useT();
+  const isVi = lang === 'vi';
 
   const isOpen = isOpenProp ?? activeSheet === 'settings';
   const handleClose = useCallback(() => {
@@ -128,9 +158,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   // Personalize / Custom User Parameters draft state
   const [beanNameDraft, setBeanNameDraft] = useState(profile?.beanName ?? 'Bean');
-  const [socksDraft, setSocksDraft] = useState(String(profile?.socksBalance ?? 5000));
-  const [scarvesDraft, setScarvesDraft] = useState(String(profile?.scarvesBalance ?? 0));
-  const [streakDraft, setStreakDraft] = useState(String(profile?.currentStreak ?? 0));
+  const [socksDraft, setSocksDraft] = useState(
+    String(profile?.socksBalance ?? 5000)
+  );
+  const [scarvesDraft, setScarvesDraft] = useState(
+    String(profile?.scarvesBalance ?? 0)
+  );
+  const [streakDraft, setStreakDraft] = useState(
+    String(profile?.currentStreak ?? 0)
+  );
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSavedToast, setProfileSavedToast] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -163,6 +199,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [newDisplayName, setNewDisplayName] = useState('');
   const [newTitleRegex, setNewTitleRegex] = useState('');
   const [ruleError, setRuleError] = useState<string | null>(null);
+  const [ruleBanner, setRuleBanner] = useState<{
+    kind: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
+  const [ruleBusyKey, setRuleBusyKey] = useState<string | null>(null);
   const [isScanningApps, setIsScanningApps] = useState(false);
   const [openApps, setOpenApps] = useState<OpenAppInfo[] | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -177,7 +218,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   } | null>(null);
   const [copiedPath, setCopiedPath] = useState(false);
 
-  // Hydrate drafts whenever modal opens or profile/settings refresh
+  const circadianOptions: {
+    id: CircadianOverride;
+    label: string;
+    sub: string;
+  }[] = [
+    { id: 'auto', label: isVi ? 'Tự động' : 'Auto', sub: isVi ? 'Theo giờ' : 'Local time' },
+    { id: 'dawn', label: isVi ? 'Bình minh' : 'Dawn', sub: isVi ? 'Hồng đào' : 'Soft peach' },
+    { id: 'morning', label: isVi ? 'Sáng' : 'Morning', sub: isVi ? 'Nắng sớm' : 'Crisp sunlit' },
+    { id: 'afternoon', label: isVi ? 'Chiều' : 'Afternoon', sub: isVi ? 'Nắng ấm' : 'Warm daylight' },
+    { id: 'golden', label: isVi ? 'Hoàng hôn' : 'Golden Hour', sub: isVi ? 'Hổ phách' : 'Amber glow' },
+    { id: 'night', label: isVi ? 'Đêm ấm' : 'Cozy Night', sub: isVi ? 'Đèn ngủ' : 'Lamp glow' },
+  ];
+
+  const weatherOptions: {
+    id: WeatherEffect;
+    label: string;
+    sub: string;
+    icon: React.FC<{ className?: string }>;
+  }[] = [
+    { id: 'auto', label: isVi ? 'Tự động' : 'Auto', sub: isVi ? 'Theo phòng' : 'By room', icon: Sparkles },
+    { id: 'clear', label: isVi ? 'Trong lành' : 'Clear', sub: isVi ? 'Nắng dịu' : 'Calm sunlit', icon: Sun },
+    { id: 'rain', label: isVi ? 'Mưa' : 'Rain', sub: isVi ? 'Hạt mưa' : 'Cozy streaks', icon: CloudRain },
+    { id: 'snow', label: isVi ? 'Tuyết' : 'Snow', sub: isVi ? 'Tuyết rơi' : 'Soft drift', icon: Snowflake },
+    { id: 'sakura', label: isVi ? 'Anh đào' : 'Sakura', sub: isVi ? 'Cánh hoa' : 'Petals', icon: Flower2 },
+    { id: 'fireflies', label: isVi ? 'Đom đóm' : 'Fireflies', sub: isVi ? 'Lấp lánh' : 'Night glow', icon: Sparkles },
+  ];
+
   useEffect(() => {
     if (!isOpen) return;
     if (profile) {
@@ -208,12 +275,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     [blockedApps]
   );
 
-  // --- Personalize / Custom Params Handlers ---
+  // --- Personalize / Language / Custom Params Handlers ---
+
+  const handleLanguageChange = (nextLang: AppLanguage) => {
+    void updateSettings({ language: nextLang });
+  };
 
   const handleUnlockAdmin = async () => {
     const trimmed = pinInput.trim();
     if (!trimmed) {
-      setPinError('Enter Admin PIN.');
+      setPinError(isVi ? 'Vui lòng nhập mã PIN Admin.' : 'Enter Admin PIN.');
       return;
     }
     setVerifyingPin(true);
@@ -224,10 +295,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         setAdminUnlockedPin(trimmed);
         setPinInput('');
       } else {
-        setPinError('Incorrect Admin PIN.');
+        setPinError(isVi ? 'Mã PIN Admin không đúng.' : 'Incorrect Admin PIN.');
       }
     } catch {
-      setPinError('Failed to verify Admin PIN.');
+      setPinError(
+        isVi ? 'Không thể xác thực mã PIN.' : 'Failed to verify Admin PIN.'
+      );
     } finally {
       setVerifyingPin(false);
     }
@@ -250,10 +323,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     try {
       const res = await window.focusApi.requestSystemAccess();
       if (!res.ok) {
-        setElevationMsg(res.error ?? 'Could not elevate app permissions.');
+        setElevationMsg(
+          res.error ??
+            (isVi
+              ? 'Không thể nâng quyền quản trị.'
+              : 'Could not elevate app permissions.')
+        );
       } else if (!res.data?.relaunching) {
         setSystemStatus((prev) =>
-          prev ? { ...prev, isAdmin: true } : { isAdmin: true, isPackaged: true }
+          prev
+            ? { ...prev, isAdmin: true }
+            : { isAdmin: true, isPackaged: true }
         );
       }
     } catch (err) {
@@ -305,7 +385,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       window.setTimeout(() => setProfileSavedToast(false), 2200);
     } catch (err) {
       setProfileError(
-        err instanceof Error ? err.message : 'Failed to save profile changes.'
+        err instanceof Error
+          ? err.message
+          : isVi
+            ? 'Lưu thay đổi thất bại.'
+            : 'Failed to save profile changes.'
       );
     } finally {
       setSavingProfile(false);
@@ -347,6 +431,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     void updateSettings({ circadianOverride: override });
   };
 
+  const handleWeatherChange = (effect: WeatherEffect) => {
+    void updateSettings({ roomBackgroundTheme: effect });
+  };
+
   const handleLofiBpmChange = (bpm: number) => {
     const clamped = Math.max(60, Math.min(90, Math.round(bpm)));
     setLofiBpmDraft(clamped);
@@ -359,37 +447,127 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     void updateSettings({ lofiBpm: clamped });
   };
 
-  // --- Deep Focus Rules Handlers ---
+  // --- Deep Focus Rules Handlers (Rule Commitment & Upkeep) ---
 
-  const handleToggleRule = async (processName: string) => {
-    const next = blockedApps.map((rule) =>
-      rule.processName.toLowerCase() === processName.toLowerCase()
-        ? { ...rule, isEnabled: !rule.isEnabled }
-        : rule
-    );
-    await saveBlockedApps(next);
+  const socksBalance = profile?.socksBalance ?? 0;
+
+  const runRuleMutation = async (
+    key: string,
+    input: Parameters<typeof mutateBlockedRule>[0]
+  ) => {
+    if (ruleBusyKey) return;
+    setRuleError(null);
+    setRuleBanner(null);
+
+    const isPaidAction =
+      input.action === 'disable_rule' ||
+      input.action === 'delete_rule' ||
+      input.action === 'remove_token';
+
+    if (isPaidAction && socksBalance < RULE_MUTATION_COST) {
+      setRuleBanner({
+        kind: 'error',
+        message: isVi
+          ? `Cần ${RULE_MUTATION_COST.toLocaleString()} ${t.socks} để tắt hoặc xóa quy tắc/từ khóa chặn (hiện bạn có ${socksBalance.toLocaleString()} ${t.socks}).`
+          : `Need ${RULE_MUTATION_COST.toLocaleString()} Socks to disable or remove a blocking rule/keyword (you currently have ${socksBalance.toLocaleString()} Socks).`,
+      });
+      return;
+    }
+
+    setRuleBusyKey(key);
+    try {
+      const res = await mutateBlockedRule(input);
+      if (!res.ok) {
+        setRuleBanner({
+          kind: 'error',
+          message:
+            res.error ??
+            (isVi
+              ? 'Không thể cập nhật quy tắc chặn.'
+              : 'Could not update blocking rule.'),
+        });
+        return;
+      }
+      const charged = res.data?.socksCharged ?? 0;
+      const defaultMsg =
+        res.data?.message ||
+        (charged > 0
+          ? isVi
+            ? `Đã cập nhật quy tắc (-${charged.toLocaleString()} ${t.socks}).`
+            : `Updated rule (-${charged.toLocaleString()} Socks).`
+          : isVi
+            ? 'Đã cập nhật quy tắc (Miễn phí).'
+            : 'Rule updated (Free).');
+      setRuleBanner({
+        kind: charged > 0 ? 'info' : 'success',
+        message: defaultMsg,
+      });
+    } catch (err) {
+      setRuleBanner({
+        kind: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : isVi
+              ? 'Cập nhật quy tắc thất bại.'
+              : 'Failed to update blocking rule.',
+      });
+    } finally {
+      setRuleBusyKey(null);
+    }
+  };
+
+  const handleToggleRule = async (rule: BlockedAppRule) => {
+    await runRuleMutation(`toggle:${rule.processName}`, {
+      processName: rule.processName,
+      action: rule.isEnabled ? 'disable_rule' : 'enable_rule',
+    });
   };
 
   const handleDeleteRule = async (processName: string) => {
-    const next = blockedApps.filter(
-      (rule) => rule.processName.toLowerCase() !== processName.toLowerCase()
-    );
-    await saveBlockedApps(next);
+    await runRuleMutation(`delete:${processName}`, {
+      processName,
+      action: 'delete_rule',
+    });
+  };
+
+  const handleRemoveToken = async (processName: string, token: string) => {
+    await runRuleMutation(`token:${processName}:${token}`, {
+      processName,
+      token,
+      action: 'remove_token',
+    });
+  };
+
+  const handleRestoreDefault = async (processName: string) => {
+    await runRuleMutation(`restore:${processName}`, {
+      processName,
+      action: 'restore_default',
+    });
   };
 
   const handleAddRule = async (e: React.FormEvent) => {
     e.preventDefault();
     setRuleError(null);
+    setRuleBanner(null);
 
     const normalized = normalizeProcessName(newExe);
     if (!normalized) {
-      setRuleError('Enter a Windows process name (e.g. Discord.exe).');
+      setRuleError(
+        isVi
+          ? 'Nhập tên tiến trình Windows (VD: Discord.exe).'
+          : 'Enter a Windows process name (e.g. Discord.exe).'
+      );
       return;
     }
 
     const regexErr = validateRegexPattern(newTitleRegex);
     if (regexErr) {
-      setRuleError(`Invalid tab-title regex: ${regexErr}`);
+      setRuleError(
+        isVi
+          ? `Biểu thức từ khóa không hợp lệ: ${regexErr}`
+          : `Invalid tab-title regex: ${regexErr}`
+      );
       return;
     }
 
@@ -397,26 +575,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       newDisplayName.trim() || normalized.replace(/\.exe$/i, '');
     const regexClean = newTitleRegex.trim() || null;
 
-    const existingIdx = blockedApps.findIndex(
-      (r) => r.processName.toLowerCase() === normalized.toLowerCase()
-    );
-
-    const newRule: BlockedAppRule = {
-      processName: normalized,
-      displayName,
-      matchWindowTitleRegex: regexClean,
-      isEnabled: true,
-    };
-
-    const next =
-      existingIdx >= 0
-        ? blockedApps.map((r, i) => (i === existingIdx ? newRule : r))
-        : [...blockedApps, newRule];
-
-    await saveBlockedApps(next);
-    setNewExe('');
-    setNewDisplayName('');
-    setNewTitleRegex('');
+    setRuleBusyKey('add:form');
+    try {
+      const res = await addOrMergeBlockedApp({
+        processName: normalized,
+        displayName,
+        matchWindowTitleRegex: regexClean,
+      });
+      if (!res.ok) {
+        setRuleError(
+          res.error ??
+            (isVi
+              ? 'Không thể thêm quy tắc chặn.'
+              : 'Could not add blocking rule.')
+        );
+        return;
+      }
+      setRuleBanner({
+        kind: 'success',
+        message:
+          res.data?.message ||
+          (isVi
+            ? `Đã thêm quy tắc chặn cho ${normalized}.`
+            : `Added blocking rule for ${normalized}.`),
+      });
+      setNewExe('');
+      setNewDisplayName('');
+      setNewTitleRegex('');
+    } finally {
+      setRuleBusyKey(null);
+    }
   };
 
   const handleScanOpenApps = async () => {
@@ -435,7 +623,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setOpenApps(Array.from(deduped.values()));
     } catch (err) {
       setScanError(
-        err instanceof Error ? err.message : 'Could not scan open Windows apps.'
+        err instanceof Error
+          ? err.message
+          : isVi
+            ? 'Không thể quét ứng dụng đang mở.'
+            : 'Could not scan open Windows apps.'
       );
     } finally {
       setIsScanningApps(false);
@@ -450,19 +642,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     );
 
     if (existing) {
-      await handleToggleRule(existing.processName);
+      if (!existing.isEnabled) {
+        await runRuleMutation(`enable:${existing.processName}`, {
+          processName: existing.processName,
+          action: 'enable_rule',
+        });
+      } else {
+        setRuleBanner({
+          kind: 'info',
+          message: isVi
+            ? `${existing.processName} hiện đã được chặn.`
+            : `${existing.processName} is already actively blocked.`,
+        });
+      }
       return;
     }
 
     const baseName = normalized.replace(/\.exe$/i, '');
-    const nextRule: BlockedAppRule = {
-      processName: normalized,
-      displayName: isBrowser ? `${baseName} Distraction Tabs` : baseName,
-      matchWindowTitleRegex: isBrowser ? DEFAULT_BROWSER_REGEX : null,
-      isEnabled: true,
-    };
-
-    await saveBlockedApps([...blockedApps, nextRule]);
+    setRuleBusyKey(`scan:${normalized}`);
+    try {
+      const res = await addOrMergeBlockedApp({
+        processName: normalized,
+        displayName: isBrowser ? `${baseName} Distraction Tabs` : baseName,
+        matchWindowTitleRegex: isBrowser ? DEFAULT_BROWSER_REGEX : null,
+      });
+      if (res.ok) {
+        setRuleBanner({
+          kind: 'success',
+          message:
+            res.data?.message ||
+            (isVi
+              ? `Đã chặn ${normalized} (Miễn phí).`
+              : `Blocked ${normalized} (Free).`),
+        });
+      } else {
+        setRuleBanner({
+          kind: 'error',
+          message:
+            res.error ??
+            (isVi ? 'Không thể thêm quy tắc.' : 'Could not add rule.'),
+        });
+      }
+    } finally {
+      setRuleBusyKey(null);
+    }
   };
 
   // --- Backup Handlers ---
@@ -480,18 +703,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       if (res.ok) {
         setBackupBanner({
           kind: 'success',
-          message: `Backup saved cleanly to ${res.filePath ?? 'disk'}.`,
+          message: isVi
+            ? `Đã xuất sao lưu thành công tại ${res.filePath ?? 'ổ đĩa'}.`
+            : `Backup saved cleanly to ${res.filePath ?? 'disk'}.`,
         });
       } else {
         setBackupBanner({
           kind: 'error',
-          message: res.error ?? 'Failed to export backup.',
+          message:
+            res.error ??
+            (isVi ? 'Xuất sao lưu thất bại.' : 'Failed to export backup.'),
         });
       }
     } catch (err) {
       setBackupBanner({
         kind: 'error',
-        message: err instanceof Error ? err.message : 'Export failed.',
+        message:
+          err instanceof Error
+            ? err.message
+            : isVi
+              ? 'Xuất file thất bại.'
+              : 'Export failed.',
       });
     } finally {
       setBackupBusy(null);
@@ -514,19 +746,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }
         setBackupBanner({
           kind: 'success',
-          message:
-            'Backup restored! Your profile, rooms, inventory, and focus history are updated.',
+          message: isVi
+            ? 'Khôi phục thành công! Hồ sơ, phòng, đồ đạc và lịch sử tập trung đã được cập nhật.'
+            : 'Backup restored! Your profile, rooms, inventory, and focus history are updated.',
         });
       } else {
         setBackupBanner({
           kind: 'error',
-          message: res.error ?? 'Failed to import backup JSON.',
+          message:
+            res.error ??
+            (isVi
+              ? 'Không thể nhập file sao lưu JSON.'
+              : 'Failed to import backup JSON.'),
         });
       }
     } catch (err) {
       setBackupBanner({
         kind: 'error',
-        message: err instanceof Error ? err.message : 'Import failed.',
+        message:
+          err instanceof Error
+            ? err.message
+            : isVi
+              ? 'Nhập file thất bại.'
+              : 'Import failed.',
       });
     } finally {
       setBackupBusy(null);
@@ -561,7 +803,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           <motion.section
             role="dialog"
-            aria-label="Cozy Focus Settings"
+            aria-label={t.settings}
             initial={{ opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.98 }}
@@ -576,11 +818,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div>
                   <h2 className="font-display text-lg font-bold text-espresso">
-                    Settings & Custom Parameters
+                    {isVi
+                      ? 'Cài đặt & Tùy chỉnh Thông số'
+                      : 'Settings & Custom Parameters'}
                   </h2>
                   <p className="text-xs text-mocha">
-                    Tune your profile, timer defaults, room lighting, offline
-                    audio & Deep Focus rules
+                    {isVi
+                      ? 'Ngôn ngữ, hồ sơ, bộ đếm, ánh sáng phòng, âm thanh offline & quy tắc chặn'
+                      : 'Language, profile, timer defaults, room lighting, offline audio & Deep Focus rules'}
                   </p>
                 </div>
               </div>
@@ -588,7 +833,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleClose}
-                title="Close Settings"
+                title={t.close}
                 className="flex h-8 w-8 items-center justify-center rounded-xl border border-oak bg-cream text-mocha hover:bg-oak/45 hover:text-espresso"
               >
                 <X className="h-4 w-4" />
@@ -601,16 +846,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 [
                   {
                     id: 'personalize',
-                    label: 'Personalize',
+                    label: t.personalizeTab,
                     icon: SlidersHorizontal,
                   },
                   {
                     id: 'shield',
-                    label: `Deep Focus (${enabledRulesCount})`,
+                    label: `${t.deepFocusTab} (${enabledRulesCount})`,
                     icon: Shield,
                   },
-                  { id: 'audio', label: 'Offline Audio', icon: Music },
-                  { id: 'data', label: 'Data & Backup', icon: Database },
+                  { id: 'audio', label: t.audioTab, icon: Music },
+                  { id: 'data', label: t.backupTab, icon: Database },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -636,10 +881,53 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* Body */}
             <div className="flex-1 overflow-y-auto px-6 py-5">
               {/* ============================================================
-                  TAB 1: PERSONALIZE / CUSTOM PARAMETERS (Tùy chỉnh thông số)
+                  TAB 1: PERSONALIZE (Language + Custom Params)
                  ============================================================ */}
               {tab === 'personalize' && (
                 <div className="space-y-4">
+                  {/* Language Switcher Card */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-oak bg-cream-soft p-4">
+                    <div className="flex items-start gap-2.5">
+                      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sage/25 text-sage-dark">
+                        <Globe className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-espresso">
+                          {t.languageLabel} /{' '}
+                          {isVi ? 'Language' : 'Ngôn ngữ'}
+                        </h3>
+                        <p className="text-[11px] text-mocha">
+                          {t.languageDesc}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex rounded-2xl border border-oak bg-cream p-1">
+                      {(
+                        [
+                          { id: 'en', label: t.english },
+                          { id: 'vi', label: t.vietnamese },
+                        ] as const
+                      ).map((opt) => {
+                        const selected = lang === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleLanguageChange(opt.id)}
+                            className={`rounded-xl px-3.5 py-1.5 font-display text-xs font-bold transition-colors ${
+                              selected
+                                ? 'bg-terracotta text-white shadow-2xs'
+                                : 'text-mocha hover:text-espresso'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* Profile & Economy Card */}
                   <form
                     onSubmit={(e) => void handleSaveProfileParams(e)}
@@ -649,7 +937,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="flex items-center gap-2">
                         <User className="h-4 w-4 text-terracotta" />
                         <h3 className="font-display text-sm font-bold text-espresso">
-                          Profile & Economy Parameters
+                          {t.profileEconomy}
                         </h3>
                       </div>
                       <div className="flex items-center gap-2">
@@ -660,18 +948,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             className="inline-flex items-center gap-1 rounded-full border border-sage/60 bg-sage/20 px-2.5 py-0.5 text-[11px] font-bold text-sage-dark hover:bg-sage/30"
                           >
                             <Unlock className="h-3 w-3" />
-                            Admin Unlocked (Lock)
+                            {t.adminUnlocked} ({t.lock})
                           </button>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full border border-oak bg-cream px-2.5 py-0.5 text-[11px] font-bold text-mocha">
                             <Lock className="h-3 w-3" />
-                            Economy Locked
+                            {t.economyLocked}
                           </span>
                         )}
                         {profileSavedToast && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-sage/25 px-2.5 py-0.5 text-[11px] font-bold text-sage-dark">
                             <CheckCircle2 className="h-3 w-3" />
-                            Saved!
+                            {t.saved}!
                           </span>
                         )}
                       </div>
@@ -684,10 +972,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     )}
 
-                    {/* Bean Name (Always editable by any user) */}
+                    {/* Bean Name */}
                     <label className="block">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-mocha">
-                        Bean Companion Name
+                        {t.beanName}
                       </span>
                       <input
                         type="text"
@@ -706,9 +994,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <div className="flex items-center gap-2 text-xs text-mocha">
                             <KeyRound className="h-4 w-4 text-terracotta" />
                             <span>
-                              Editing <strong>Socks</strong>,{' '}
-                              <strong>Scarves</strong>, and{' '}
-                              <strong>Streak</strong> requires Admin PIN.
+                              {isVi ? (
+                                <>
+                                  Chỉnh sửa <strong>{t.socks}</strong>,{' '}
+                                  <strong>{t.scarves}</strong> và{' '}
+                                  <strong>Chuỗi ngày</strong> cần mã PIN Admin.
+                                </>
+                              ) : (
+                                <>
+                                  Editing <strong>Socks</strong>,{' '}
+                                  <strong>Scarves</strong>, and{' '}
+                                  <strong>Streak</strong> requires Admin PIN.
+                                </>
+                              )}
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -727,8 +1025,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   void handleUnlockAdmin();
                                 }
                               }}
-                              placeholder="Admin PIN"
-                              className="w-24 rounded-xl border border-oak bg-cream px-2.5 py-1.5 text-xs font-bold text-espresso outline-none focus:border-terracotta"
+                              placeholder={t.enterAdminPin}
+                              className="w-28 rounded-xl border border-oak bg-cream px-2.5 py-1.5 text-xs font-bold text-espresso outline-none focus:border-terracotta"
                             />
                             <button
                               type="button"
@@ -737,7 +1035,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               className="inline-flex items-center gap-1 rounded-xl bg-espresso px-3 py-1.5 text-xs font-bold text-cream hover:bg-espresso/90 disabled:opacity-55"
                             >
                               <Unlock className="h-3 w-3" />
-                              Unlock
+                              {t.unlock}
                             </button>
                           </div>
                         </div>
@@ -749,10 +1047,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        {/* Current Streak */}
                         <label className="block">
                           <span className="text-[11px] font-bold uppercase tracking-wider text-mocha">
-                            Current Streak (Days)
+                            {t.currentStreak} ({t.days})
                           </span>
                           <input
                             type="number"
@@ -764,11 +1061,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           />
                         </label>
 
-                        {/* Socks Balance */}
                         <div>
                           <label className="block">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-mocha">
-                              Socks Balance
+                              {t.socksBalance}
                             </span>
                             <input
                               type="number"
@@ -785,7 +1081,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               onClick={() => adjustSocksDraft('set', 5000)}
                               className="rounded-lg border border-oak bg-cream px-2 py-0.5 text-[10px] font-bold text-espresso hover:bg-honey/40"
                             >
-                              Set 5,000
+                              {isVi ? 'Đặt 5.000' : 'Set 5,000'}
                             </button>
                             <button
                               type="button"
@@ -804,11 +1100,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           </div>
                         </div>
 
-                        {/* Scarves Balance */}
                         <div>
                           <label className="block">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-mocha">
-                              Scarves Balance
+                              {t.scarvesBalance}
                             </span>
                             <input
                               type="number"
@@ -825,14 +1120,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               onClick={() => adjustScarvesDraft(5)}
                               className="rounded-lg border border-oak bg-cream px-2 py-0.5 text-[10px] font-bold text-mocha hover:bg-oak/40 hover:text-espresso"
                             >
-                              +5 Scarves
+                              +5 {t.scarves}
                             </button>
                             <button
                               type="button"
                               onClick={() => adjustScarvesDraft(20)}
                               className="rounded-lg border border-oak bg-cream px-2 py-0.5 text-[10px] font-bold text-terracotta-dark hover:bg-terracotta/15"
                             >
-                              +20 Scarves
+                              +20 {t.scarves}
                             </button>
                           </div>
                         </div>
@@ -850,7 +1145,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         ) : (
                           <Save className="h-3.5 w-3.5" />
                         )}
-                        Save Profile & Economy
+                        {isVi ? 'Lưu Hồ sơ & Tài nguyên' : 'Save Profile & Economy'}
                       </button>
                     </div>
                   </form>
@@ -860,18 +1155,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4 text-sage-dark" />
                       <h3 className="font-display text-sm font-bold text-espresso">
-                        Focus & Break Timer Defaults
+                        {t.focusDefaults}
                       </h3>
                     </div>
 
-                    {/* Default Focus Duration */}
                     <div className="rounded-xl border border-oak/75 bg-cream p-3">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-bold text-espresso">
-                          Default Focus Duration
+                          {isVi
+                            ? 'Thời lượng tập trung mặc định'
+                            : 'Default Focus Duration'}
                         </span>
                         <span className="rounded-full bg-terracotta/15 px-2.5 py-0.5 font-display text-xs font-bold tabular-nums text-terracotta-dark">
-                          {focusMinDraft} min
+                          {focusMinDraft} {isVi ? 'phút' : 'min'}
                         </span>
                       </div>
                       <input
@@ -883,7 +1179,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onChange={(e) =>
                           handleFocusDefaultChange(Number(e.target.value))
                         }
-                        aria-label="Default focus duration"
+                        aria-label={t.duration}
                         className="mt-2 h-1.5 w-full cursor-pointer accent-terracotta"
                       />
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -898,21 +1194,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 : 'border-oak bg-cream-soft text-mocha hover:text-espresso'
                             }`}
                           >
-                            {m}m
+                            {m}
+                            {isVi ? 'p' : 'm'}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    {/* Default Break Duration + Flowtime Ratio */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="rounded-xl border border-oak/75 bg-cream p-3">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-bold text-espresso">
-                            Default Break Duration
+                            {isVi ? 'Thời gian nghỉ mặc định' : 'Default Break Duration'}
                           </span>
                           <span className="font-display font-bold tabular-nums text-sage-dark">
-                            {breakMinDraft} min
+                            {breakMinDraft} {isVi ? 'phút' : 'min'}
                           </span>
                         </div>
                         <input
@@ -924,7 +1220,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           onChange={(e) =>
                             handleBreakDefaultChange(Number(e.target.value))
                           }
-                          aria-label="Default break duration"
+                          aria-label={t.autoBreak}
                           className="mt-2 h-1.5 w-full cursor-pointer accent-sage-dark"
                         />
                         <div className="mt-2 flex gap-1">
@@ -939,7 +1235,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   : 'border-oak bg-cream-soft text-mocha hover:text-espresso'
                               }`}
                             >
-                              {m}m
+                              {m}
+                              {isVi ? 'p' : 'm'}
                             </button>
                           ))}
                         </div>
@@ -948,15 +1245,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="rounded-xl border border-oak/75 bg-cream p-3">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-bold text-espresso">
-                            Flowtime Break Ratio
+                            {isVi ? 'Tỷ lệ nghỉ Flowtime' : 'Flowtime Break Ratio'}
                           </span>
                           <span className="font-display font-bold text-espresso">
                             1 : {activeRatio}
                           </span>
                         </div>
                         <p className="mt-0.5 text-[10px] text-mocha">
-                          e.g. 50m flow → {Math.max(1, Math.round(50 / activeRatio))}m
-                          restorative break
+                          {isVi
+                            ? `VD: 50p tập trung → nghỉ ${Math.max(1, Math.round(50 / activeRatio))}p`
+                            : `e.g. 50m flow → ${Math.max(1, Math.round(50 / activeRatio))}m restorative break`}
                         </p>
                         <div className="mt-2 grid grid-cols-6 gap-1">
                           {FLOWTIME_RATIOS.map((r) => (
@@ -983,17 +1281,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex items-center gap-2">
                       <Sun className="h-4 w-4 text-terracotta" />
                       <h3 className="font-display text-sm font-bold text-espresso">
-                        Room Atmosphere & Offline Lo-fi
+                        {t.atmosphere}
                       </h3>
                     </div>
 
                     {/* Circadian Lighting Override */}
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-mocha">
-                        Circadian Lighting Mood
+                        {t.circadianMode}
                       </span>
                       <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                        {CIRCADIAN_OPTIONS.map((opt) => {
+                        {circadianOptions.map((opt) => {
                           const selected =
                             (settings.circadianOverride || 'auto') === opt.id;
                           return (
@@ -1023,16 +1321,141 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     </div>
 
+                    {/* Room Weather & Background Animation Selector */}
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-mocha">
+                        {t.weatherTheme}
+                      </span>
+                      <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                        {weatherOptions.map((opt) => {
+                          const Icon = opt.icon;
+                          const selected =
+                            (settings.roomBackgroundTheme || 'auto') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleWeatherChange(opt.id)}
+                              className={`flex flex-col items-center rounded-xl border px-2 py-2 text-center transition-all ${
+                                selected
+                                  ? 'border-sage-dark bg-sage-dark text-white shadow-2xs'
+                                  : 'border-oak bg-cream text-espresso hover:bg-oak/40'
+                              }`}
+                            >
+                              <Icon
+                                className={`h-3.5 w-3.5 ${
+                                  selected ? 'text-cream' : 'text-sage-dark'
+                                }`}
+                              />
+                              <div className="mt-1 font-display text-[11px] font-bold leading-tight">
+                                {opt.label}
+                              </div>
+                              <div
+                                className={`mt-0.5 text-[9px] ${
+                                  selected ? 'text-cream/90' : 'text-mocha'
+                                }`}
+                              >
+                                {opt.sub}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Sync Background with System Theme & Clock */}
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-oak/75 bg-cream p-3">
+                      <div className="pr-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-espresso">
+                            {t.systemSyncLabel}
+                          </span>
+                          <span className="rounded-full bg-oak/45 px-2 py-0.5 text-[10px] font-bold text-mocha">
+                            {isVi
+                              ? `Hệ thống: ${systemTheme.isDark ? 'Chế độ Tối' : 'Chế độ Sáng'}`
+                              : `OS: ${systemTheme.isDark ? 'Dark Mode' : 'Light Mode'}`}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-mocha">
+                          {t.systemSyncDesc}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={Boolean(settings.systemSyncBackground)}
+                        onClick={() =>
+                          void updateSettings({
+                            systemSyncBackground: !settings.systemSyncBackground,
+                          })
+                        }
+                        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                          settings.systemSyncBackground
+                            ? 'bg-sage-dark'
+                            : 'bg-oak-dark/60'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
+                            settings.systemSyncBackground ? 'translate-x-4' : ''
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* 3D & VFX Quality Selector */}
+                    <div className="rounded-xl border border-oak/75 bg-cream p-3">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-espresso">
+                            <Sparkles className="h-3.5 w-3.5 text-terracotta" />
+                            <span>{t.vfxQualityLabel}</span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-mocha">
+                            {t.vfxQualityDesc}
+                          </p>
+                        </div>
+                        <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-oak bg-cream-soft p-1">
+                          {(
+                            [
+                              { id: 'minimal', label: t.vfxMinimal },
+                              { id: 'standard', label: t.vfxStandard },
+                              { id: 'high', label: t.vfxHigh },
+                            ] as Array<{ id: VfxQuality; label: string }>
+                          ).map((opt) => {
+                            const active =
+                              (settings.vfxQuality ?? 'standard') === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  void updateSettings({ vfxQuality: opt.id })
+                                }
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                  active
+                                    ? 'bg-terracotta text-white shadow-2xs'
+                                    : 'text-mocha hover:text-espresso'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
                     {/* Lo-fi BPM + Auto-play toggle */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="rounded-xl border border-oak/75 bg-cream p-3">
                         <div className="flex items-center justify-between text-xs">
                           <span className="flex items-center gap-1.5 font-bold text-espresso">
                             <Gauge className="h-3.5 w-3.5 text-terracotta" />
-                            Lo-fi Synth Tempo
+                            {isVi ? 'Nhịp nhạc Lo-fi' : 'Lo-fi Synth Tempo'}
                           </span>
                           <span className="font-display font-bold tabular-nums text-terracotta-dark">
-                            {lofiBpmDraft} BPM
+                            {lofiBpmDraft} {t.bpm}
                           </span>
                         </div>
                         <input
@@ -1064,7 +1487,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         />
                         <div className="mt-1 flex justify-between text-[10px] text-mocha">
                           <span>60 BPM</span>
-                          <span>70 Default</span>
+                          <span>{isVi ? '70 Mặc định' : '70 Default'}</span>
                           <span>90 BPM</span>
                         </div>
                       </div>
@@ -1072,11 +1495,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="flex items-center justify-between rounded-xl border border-oak/75 bg-cream p-3">
                         <div className="pr-2">
                           <div className="text-xs font-bold text-espresso">
-                            Auto-play Lo-fi on Focus
+                            {isVi
+                              ? 'Tự phát Lo-fi khi bắt đầu tập trung'
+                              : 'Auto-play Lo-fi on Focus'}
                           </div>
                           <div className="mt-0.5 text-[11px] text-mocha">
-                            Gently starts offline music when a focus session
-                            begins
+                            {isVi
+                              ? 'Tự động phát nhẹ nhạc offline khi vào phiên học/làm việc'
+                              : 'Gently starts offline music when a focus session begins'}
                           </div>
                         </div>
                         <button
@@ -1118,20 +1544,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex items-start gap-2.5">
                       <ShieldCheck
                         className={`mt-0.5 h-4 w-4 shrink-0 ${
-                          systemStatus?.isAdmin ? 'text-sage-dark' : 'text-terracotta'
+                          systemStatus?.isAdmin
+                            ? 'text-sage-dark'
+                            : 'text-terracotta'
                         }`}
                       />
                       <div>
                         <h3 className="font-display text-xs font-bold text-espresso">
-                          Windows System Access:{' '}
+                          {t.systemAccessLabel}:{' '}
                           {systemStatus?.isAdmin
-                            ? 'Administrator (Full Shield)'
-                            : 'Standard User Mode'}
+                            ? isVi
+                              ? 'Quản trị viên (Toàn quyền)'
+                              : 'Administrator (Full Shield)'
+                            : isVi
+                              ? 'Chế độ Thường'
+                              : 'Standard User Mode'}
                         </h3>
                         <p className="text-[11px] text-mocha">
                           {systemStatus?.isAdmin
-                            ? 'Shield Overlay can monitor and sit above elevated apps and games.'
-                            : 'Grant Admin permission so the Shield Overlay can also block elevated apps/games.'}
+                            ? isVi
+                              ? 'Khiên tập trung có thể giám sát và đè trên cả ứng dụng/game quyền cao.'
+                              : 'Shield Overlay can monitor and sit above elevated apps and games.'
+                            : isVi
+                              ? 'Cấp quyền Admin để Khiên chặn ổn định cả ứng dụng/game chạy quyền cao.'
+                              : 'Grant Admin permission so the Shield Overlay can also block elevated apps/games.'}
                         </p>
                       </div>
                     </div>
@@ -1147,7 +1583,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         ) : (
                           <Shield className="h-3.5 w-3.5" />
                         )}
-                        Grant Admin Access
+                        {isVi ? 'Cấp quyền Admin' : 'Grant Admin Access'}
                       </button>
                     )}
                   </div>
@@ -1159,16 +1595,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   )}
 
-                  {/* Strict Mode (Type 1 — Auto-Minimize Blocked Windows) */}
+                  {/* Soft Mode (Default) vs Optional Strict Mode */}
                   <div className="flex items-center justify-between gap-3 rounded-2xl border border-oak bg-cream-soft p-3.5">
                     <div>
-                      <h3 className="font-display text-xs font-bold text-espresso">
-                        Strict Mode (Auto-Minimize Blocked Windows)
-                      </h3>
-                      <p className="text-[11px] text-mocha">
-                        ON: Automatically minimizes blocked apps/tabs so you
-                        cannot use them without losing open tabs. OFF: Soft 10s
-                        grace warning.
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display text-xs font-bold text-espresso">
+                          {t.strictModeLabel}
+                        </h3>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            settings.strictBlockingMode
+                              ? 'bg-terracotta/15 text-terracotta-dark'
+                              : 'bg-sage/25 text-sage-dark'
+                          }`}
+                        >
+                          {settings.strictBlockingMode
+                            ? t.strictModeBadge
+                            : t.softModeBadge}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-mocha">
+                        {t.strictModeDesc}
                       </p>
                     </div>
                     <button
@@ -1194,29 +1641,89 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-oak bg-cream-soft p-3.5">
-                    <div>
-                      <h3 className="font-display text-sm font-bold text-espresso">
-                        Windows Foreground Monitor Rules
-                      </h3>
-                      <p className="text-xs text-mocha">
-                        Block full <code>.exe</code> processes or specific
-                        browser tabs via title Regex (3s debounce, 10s grace).
-                      </p>
+                  {/* Rule Commitment Policy + Scan Open Apps */}
+                  <div className="space-y-2.5 rounded-2xl border border-oak bg-cream-soft p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-espresso">
+                          {isVi
+                            ? 'Cam kết Quy tắc Chặn & Ứng dụng'
+                            : 'Rule Commitment & Blocked Apps'}
+                        </h3>
+                        <p className="text-xs text-mocha">
+                          {isVi ? (
+                            <>
+                              Thêm/khôi phục quy tắc{' '}
+                              <strong className="text-sage-dark">Miễn phí</strong>
+                              . Tắt, xóa quy tắc hoặc gỡ từ khóa tốn{' '}
+                              <strong className="text-terracotta-dark">
+                                {t.cost2000}
+                              </strong>{' '}
+                              (quy tắc mặc định miễn phí 3 ngày đầu, sau đó 500
+                              Tất/ngày).
+                            </>
+                          ) : (
+                            <>
+                              Adding/restoring rules is{' '}
+                              <strong className="text-sage-dark">Free</strong>.
+                              Disabling, deleting, or removing a keyword costs{' '}
+                              <strong className="text-terracotta-dark">
+                                {t.cost2000}
+                              </strong>{' '}
+                              (default rules get 3 free days, then 500 Socks/day
+                              upkeep).
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full border border-oak bg-cream px-2.5 py-1 text-[11px] font-bold text-espresso">
+                          {t.socks}: {socksBalance.toLocaleString()}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleScanOpenApps()}
+                          disabled={isScanningApps}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-terracotta-dark disabled:opacity-60"
+                        >
+                          {isScanningApps ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Search className="h-3.5 w-3.5" />
+                          )}
+                          {t.scanOpenApps}
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleScanOpenApps()}
-                      disabled={isScanningApps}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-terracotta-dark disabled:opacity-60"
-                    >
-                      {isScanningApps ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Search className="h-3.5 w-3.5" />
-                      )}
-                      Scan Open Apps
-                    </button>
+
+                    {ruleBanner && (
+                      <div
+                        className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                          ruleBanner.kind === 'error'
+                            ? 'border-terracotta/45 bg-terracotta/12 text-terracotta-dark'
+                            : ruleBanner.kind === 'success'
+                              ? 'border-sage/50 bg-sage/15 text-sage-dark'
+                              : 'border-honey bg-honey/30 text-espresso'
+                        }`}
+                      >
+                        {ruleBanner.kind === 'error' ? (
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
+                        ) : (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sage-dark" />
+                        )}
+                        <span className="flex-1 leading-snug">
+                          {ruleBanner.message}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setRuleBanner(null)}
+                          className="text-mocha hover:text-espresso"
+                          aria-label={t.dismiss}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {scanError && (
@@ -1230,19 +1737,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="rounded-2xl border border-sage/60 bg-sage/10 p-3.5">
                       <div className="flex items-center justify-between">
                         <span className="font-display text-xs font-bold text-espresso">
-                          Currently Open Windows Apps ({openApps.length})
+                          {isVi
+                            ? `Ứng dụng đang mở (${openApps.length})`
+                            : `Currently Open Windows Apps (${openApps.length})`}
                         </span>
                         <button
                           type="button"
                           onClick={() => setOpenApps(null)}
                           className="text-xs font-semibold text-mocha hover:text-espresso"
                         >
-                          Hide
+                          {isVi ? 'Ẩn' : 'Hide'}
                         </button>
                       </div>
                       {openApps.length === 0 ? (
                         <p className="mt-2 text-xs text-mocha">
-                          No foreground windowed apps detected right now.
+                          {isVi
+                            ? 'Chưa phát hiện cửa sổ ứng dụng nào đang mở.'
+                            : 'No foreground windowed apps detected right now.'}
                         </p>
                       ) : (
                         <div className="mt-2 max-h-40 space-y-1.5 overflow-y-auto pr-1">
@@ -1263,25 +1774,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                     {norm}
                                   </div>
                                   <div className="truncate text-[10px] text-mocha">
-                                    {app.windowTitle || 'Active window'}
+                                    {app.windowTitle ||
+                                      (isVi
+                                        ? 'Cửa sổ đang mở'
+                                        : 'Active window')}
                                   </div>
                                 </div>
                                 <button
                                   type="button"
+                                  disabled={ruleBusyKey !== null}
                                   onClick={() =>
                                     void handleQuickBlockOpenApp(app)
                                   }
-                                  className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                  className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors disabled:opacity-50 ${
                                     existing?.isEnabled
                                       ? 'bg-sage/25 text-sage-dark'
                                       : 'bg-espresso text-cream hover:bg-espresso/90'
                                   }`}
                                 >
                                   {existing?.isEnabled
-                                    ? 'Blocking'
+                                    ? isVi
+                                      ? 'Đang chặn'
+                                      : 'Blocking'
                                     : existing
-                                      ? 'Enable Rule'
-                                      : '+ Block'}
+                                      ? isVi
+                                        ? 'Bật lại (Miễn phí)'
+                                        : 'Re-enable (Free)'
+                                      : isVi
+                                        ? '+ Chặn (Miễn phí)'
+                                        : '+ Block (Free)'}
                                 </button>
                               </div>
                             );
@@ -1291,107 +1812,245 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   )}
 
-                  {/* Existing Rules List */}
-                  <div className="space-y-2">
-                    {blockedApps.map((rule) => (
-                      <div
-                        key={rule.processName}
-                        className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-colors ${
-                          rule.isEnabled
-                            ? 'border-terracotta/45 bg-cream-soft'
-                            : 'border-oak/70 bg-cream-soft/50 opacity-85'
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-display text-sm font-bold text-espresso">
-                              {rule.displayName}
-                            </span>
-                            <code className="rounded-md bg-oak/50 px-1.5 py-0.5 text-[11px] font-semibold text-espresso">
-                              {rule.processName}
-                            </code>
-                          </div>
-                          <p className="mt-0.5 truncate text-[11px] text-mocha">
-                            {rule.matchWindowTitleRegex ? (
-                              <>
-                                Tab title regex:{' '}
-                                <code className="text-espresso">
-                                  /{rule.matchWindowTitleRegex}/i
+                  {/* Existing Rules List with Keyword Chips, Cost & Upkeep Badges */}
+                  <div className="space-y-2.5">
+                    {blockedApps.map((rule) => {
+                      const activeTokens = parseRegexTokens(
+                        rule.matchWindowTitleRegex
+                      );
+                      const disabledDefaultTokens =
+                        rule.disabledDefaultTokens ?? [];
+                      const optionalTokenSet = new Set(
+                        (rule.optionalTokens ?? []).map((tok) =>
+                          tok.toLowerCase()
+                        )
+                      );
+                      const hasDisabledDefaults =
+                        Boolean(rule.isDefault) &&
+                        (!rule.isEnabled || disabledDefaultTokens.length > 0);
+                      const freeDaysLeft = getRemainingFreeDays(
+                        rule.freeUntilDate
+                      );
+                      const isRuleBusy = ruleBusyKey !== null;
+
+                      return (
+                        <div
+                          key={rule.processName}
+                          className={`rounded-2xl border px-4 py-3 transition-colors ${
+                            rule.isEnabled
+                              ? 'border-terracotta/45 bg-cream-soft'
+                              : 'border-oak/75 bg-cream-soft/55'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-display text-sm font-bold text-espresso">
+                                  {rule.displayName}
+                                </span>
+                                <code className="rounded-md bg-oak/50 px-1.5 py-0.5 text-[11px] font-semibold text-espresso">
+                                  {rule.processName}
                                 </code>
-                              </>
-                            ) : (
-                              'Blocks entire application window'
-                            )}
-                          </p>
-                        </div>
+                                {rule.isDefault && (
+                                  <span className="rounded-full bg-espresso/10 px-2 py-0.5 text-[10px] font-bold text-espresso">
+                                    {isVi ? 'Mặc định' : 'Default'}
+                                  </span>
+                                )}
+                                {hasDisabledDefaults && (
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                      freeDaysLeft !== null && freeDaysLeft > 0
+                                        ? 'bg-honey/55 text-espresso'
+                                        : 'bg-terracotta/18 text-terracotta-dark'
+                                    }`}
+                                  >
+                                    {freeDaysLeft !== null && freeDaysLeft > 0
+                                      ? `${t.freeDaysLeft}: ${freeDaysLeft}${isVi ? ' ngày' : 'd'}`
+                                      : t.upkeepPerDay}
+                                  </span>
+                                )}
+                              </div>
 
-                        <div className="flex shrink-0 items-center gap-2">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={rule.isEnabled}
-                            onClick={() =>
-                              void handleToggleRule(rule.processName)
-                            }
-                            className={`relative h-5 w-9 rounded-full transition-colors ${
-                              rule.isEnabled
-                                ? 'bg-terracotta'
-                                : 'bg-oak-dark/60'
-                            }`}
-                            title={
-                              rule.isEnabled ? 'Disable rule' : 'Enable rule'
-                            }
-                          >
-                            <span
-                              className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
-                                rule.isEnabled ? 'translate-x-4' : ''
-                              }`}
-                            />
-                          </button>
+                              {activeTokens.length === 0 &&
+                                disabledDefaultTokens.length === 0 && (
+                                  <p className="mt-1 text-[11px] text-mocha">
+                                    {isVi
+                                      ? 'Chặn toàn bộ cửa sổ ứng dụng này'
+                                      : 'Blocks entire application window'}
+                                  </p>
+                                )}
+                            </div>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleDeleteRule(rule.processName)
-                            }
-                            title={`Remove ${rule.displayName}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-mocha/70 hover:bg-terracotta/15 hover:text-terracotta"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {hasDisabledDefaults && (
+                                <button
+                                  type="button"
+                                  disabled={isRuleBusy}
+                                  onClick={() =>
+                                    void handleRestoreDefault(rule.processName)
+                                  }
+                                  title={
+                                    isVi
+                                      ? 'Khôi phục quy tắc mặc định miễn phí'
+                                      : 'Restore default blocking rule for free'
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-lg bg-sage px-2.5 py-1 text-[11px] font-bold text-cream shadow-2xs transition-colors hover:bg-sage-dark disabled:opacity-50"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  {t.restore}
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={rule.isEnabled}
+                                disabled={isRuleBusy}
+                                onClick={() => void handleToggleRule(rule)}
+                                className={`relative h-5 w-9 rounded-full transition-colors disabled:opacity-50 ${
+                                  rule.isEnabled
+                                    ? 'bg-terracotta'
+                                    : 'bg-oak-dark/60'
+                                }`}
+                                title={
+                                  rule.isEnabled
+                                    ? isVi
+                                      ? `Tắt quy tắc (${t.cost2000})`
+                                      : `Disable rule (${t.cost2000})`
+                                    : isVi
+                                      ? 'Bật lại quy tắc (Miễn phí)'
+                                      : 'Enable rule (Free)'
+                                }
+                              >
+                                <span
+                                  className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
+                                    rule.isEnabled ? 'translate-x-4' : ''
+                                  }`}
+                                />
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={isRuleBusy}
+                                onClick={() =>
+                                  void handleDeleteRule(rule.processName)
+                                }
+                                title={`${t.delete} ${rule.displayName} (${t.cost2000})`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-terracotta/30 bg-cream px-2 py-1 text-[10px] font-bold text-terracotta-dark transition-colors hover:bg-terracotta/15 disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>-2,000</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Individual Keyword Chips */}
+                          {(activeTokens.length > 0 ||
+                            disabledDefaultTokens.length > 0) && (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                              {activeTokens.map((token) => {
+                                const isOptional = optionalTokenSet.has(
+                                  token.toLowerCase()
+                                );
+                                return (
+                                  <span
+                                    key={token}
+                                    className={`inline-flex items-center gap-1 rounded-full border pl-2.5 pr-1 py-0.5 text-[11px] font-semibold ${
+                                      isOptional
+                                        ? 'border-sage/50 bg-sage/12 text-espresso'
+                                        : 'border-oak bg-cream text-espresso'
+                                    }`}
+                                  >
+                                    <span>{token}</span>
+                                    <button
+                                      type="button"
+                                      disabled={isRuleBusy}
+                                      onClick={() =>
+                                        void handleRemoveToken(
+                                          rule.processName,
+                                          token
+                                        )
+                                      }
+                                      title={
+                                        isVi
+                                          ? `Xóa từ khóa "${token}" (${t.cost2000})`
+                                          : `Remove "${token}" (${t.cost2000})`
+                                      }
+                                      aria-label={`Remove keyword ${token}`}
+                                      className="flex h-4 w-4 items-center justify-center rounded-full text-mocha/75 transition-colors hover:bg-terracotta/20 hover:text-terracotta-dark disabled:opacity-40"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </span>
+                                );
+                              })}
+
+                              {disabledDefaultTokens.map((token) => (
+                                <span
+                                  key={`disabled-${token}`}
+                                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-oak-dark/60 bg-cream/60 px-2.5 py-0.5 text-[11px] font-medium text-mocha/70 line-through"
+                                  title={
+                                    isVi
+                                      ? 'Từ khóa mặc định đang tạm dừng — nhấn Khôi phục để bật miễn phí'
+                                      : 'Paused default keyword — click Restore above to re-enable free'
+                                  }
+                                >
+                                  {token}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
 
                     {blockedApps.length === 0 && (
                       <div className="rounded-2xl border border-dashed border-oak-dark/60 bg-cream-soft/50 p-5 text-center text-xs text-mocha">
-                        No distraction rules configured yet. Add one below or
-                        scan your open apps.
+                        {isVi
+                          ? 'Chưa có quy tắc chặn nào. Hãy thêm bên dưới hoặc quét ứng dụng đang mở.'
+                          : 'No distraction rules configured yet. Add one below or scan your open apps.'}
                       </div>
                     )}
                   </div>
 
-                  {/* Add Custom Rule Form */}
+                  {/* Add / Merge Custom Rule Form (FREE) */}
                   <form
                     onSubmit={(e) => void handleAddRule(e)}
                     className="space-y-2.5 rounded-2xl border border-oak bg-cream-soft p-4"
                   >
-                    <h4 className="font-display text-xs font-bold uppercase tracking-wider text-mocha">
-                      Add Custom Rule
-                    </h4>
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-display text-xs font-bold uppercase tracking-wider text-mocha">
+                        {isVi
+                          ? 'Thêm ứng dụng hoặc gộp từ khóa tab (Miễn phí)'
+                          : 'Add App or Append Tab Keywords (Free)'}
+                      </h4>
+                      <span className="text-[10px] font-semibold text-sage-dark">
+                        {isVi
+                          ? 'Tự gộp từ khóa mới vào trình duyệt sẵn có'
+                          : 'Merges new keywords into existing browser rules'}
+                      </span>
+                    </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <input
                         type="text"
                         value={newExe}
                         onChange={(e) => setNewExe(e.target.value)}
-                        placeholder="Process name (e.g. Discord.exe)"
+                        placeholder={
+                          isVi
+                            ? 'Tên tiến trình (VD: chrome.exe hoặc Zalo.exe)'
+                            : 'Process name (e.g. chrome.exe or Zalo.exe)'
+                        }
                         className="rounded-xl border border-oak bg-cream px-3 py-2 text-xs text-espresso outline-none focus:border-terracotta"
                       />
                       <input
                         type="text"
                         value={newDisplayName}
                         onChange={(e) => setNewDisplayName(e.target.value)}
-                        placeholder="Friendly label (optional)"
+                        placeholder={
+                          isVi
+                            ? 'Tên gợi nhớ (không bắt buộc)'
+                            : 'Friendly label (optional)'
+                        }
                         className="rounded-xl border border-oak bg-cream px-3 py-2 text-xs text-espresso outline-none focus:border-terracotta"
                       />
                     </div>
@@ -1399,7 +2058,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="text"
                       value={newTitleRegex}
                       onChange={(e) => setNewTitleRegex(e.target.value)}
-                      placeholder="Optional window title Regex (e.g. YouTube|Reddit — leave blank to block entire app)"
+                      placeholder={
+                        isVi
+                          ? 'Từ khóa tiêu đề tab cách nhau bằng | (VD: metatft|Twitch — để trống để chặn cả app)'
+                          : 'Optional tab keywords separated by | (e.g. metatft|Twitch — blank blocks whole app)'
+                      }
                       className="w-full rounded-xl border border-oak bg-cream px-3 py-2 text-xs text-espresso outline-none focus:border-terracotta"
                     />
                     {ruleError && (
@@ -1410,10 +2073,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex justify-end">
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-espresso px-3.5 py-2 text-xs font-bold text-cream hover:bg-espresso/90"
+                        disabled={ruleBusyKey !== null}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-espresso px-3.5 py-2 text-xs font-bold text-cream hover:bg-espresso/90 disabled:opacity-55"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        Add Rule
+                        {isVi ? `${t.addRule} (Miễn phí)` : `${t.addRule} (Free)`}
                       </button>
                     </div>
                   </form>
@@ -1425,36 +2089,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                  ============================================================ */}
               {tab === 'audio' && (
                 <div className="space-y-4">
-                  {/* Local Music Folder */}
                   <div className="rounded-2xl border border-oak bg-cream-soft p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <FolderOpen className="h-4 w-4 text-terracotta" />
                           <h3 className="font-display text-sm font-bold text-espresso">
-                            Local Music Folder (Byte-Range Streaming)
+                            {isVi
+                              ? 'Thư mục Nhạc máy (Phát Byte-Range)'
+                              : 'Local Music Folder (Byte-Range Streaming)'}
                           </h3>
                         </div>
                         <p className="mt-1 text-xs text-mocha">
-                          Streams <code>.mp3</code>, <code>.ogg</code>,{' '}
-                          <code>.wav</code>, and <code>.m4a</code> directly from
-                          disk with tiny RAM usage and 2-second crossfades.
+                          {isVi ? (
+                            <>
+                              Phát trực tiếp file <code>.mp3</code>,{' '}
+                              <code>.ogg</code>, <code>.wav</code>,{' '}
+                              <code>.m4a</code> từ ổ cứng siêu nhẹ RAM với
+                              chuyển bài mượt 2 giây.
+                            </>
+                          ) : (
+                            <>
+                              Streams <code>.mp3</code>, <code>.ogg</code>,{' '}
+                              <code>.wav</code>, and <code>.m4a</code> directly
+                              from disk with tiny RAM usage and 2-second
+                              crossfades.
+                            </>
+                          )}
                         </p>
                       </div>
                       <span className="rounded-full bg-honey/45 px-2.5 py-0.5 text-xs font-bold text-espresso">
-                        {localTracks.length} track
-                        {localTracks.length === 1 ? '' : 's'}
+                        {localTracks.length}{' '}
+                        {isVi
+                          ? 'bài'
+                          : `track${localTracks.length === 1 ? '' : 's'}`}
                       </span>
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-oak/75 bg-cream px-3 py-2">
                       <code className="min-w-0 flex-1 truncate text-xs text-espresso">
-                        {musicFolderPath || 'Auto-detects Sound/ folder'}
+                        {musicFolderPath ||
+                          (isVi
+                            ? 'Tự động tìm thư mục Sound/'
+                            : 'Auto-detects Sound/ folder')}
                       </code>
                       <button
                         type="button"
                         onClick={() => void refreshLocalTracks()}
-                        title="Rescan tracks"
+                        title={t.rescan}
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-oak bg-cream-soft text-mocha hover:text-espresso"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
@@ -1464,38 +2146,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onClick={() => void selectLocalMusicFolder()}
                         className="rounded-lg bg-espresso px-3 py-1.5 text-xs font-bold text-cream hover:bg-espresso/90"
                       >
-                        Change Folder
+                        {t.pickFolder}
                       </button>
                     </div>
                   </div>
 
-                  {/* Offline Audio Architecture Note */}
                   <div className="rounded-2xl border border-sage/50 bg-sage/12 p-4">
                     <h3 className="font-display text-sm font-bold text-espresso">
-                      100% Offline Acoustic Engine
+                      {isVi
+                        ? 'Động cơ Âm thanh 100% Offline'
+                        : '100% Offline Acoustic Engine'}
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-mocha">
-                      Cozy Focus runs completely offline with zero third-party
-                      streams, zero network requests, and zero distractions:
-                      built-in Rhodes Lo-fi synthesis, 8-color procedural noise,
-                      5 cozy foley layers, stereo binaural beats, and your own
-                      local music folder.
+                      {isVi
+                        ? 'Cozy Focus hoạt động hoàn toàn ngoại tuyến, không gọi mạng ngoài hay theo dõi dữ liệu: tích hợp Rhodes Lo-fi, 8 màu nhiễu, 5 lớp âm thanh thiên nhiên, sóng não Binaural và thư mục nhạc máy của riêng bạn.'
+                        : 'Cozy Focus runs completely offline with zero third-party streams, zero network requests, and zero distractions: built-in Rhodes Lo-fi synthesis, 8-color procedural noise, 5 cozy foley layers, stereo binaural beats, and your own local music folder.'}
                     </p>
                   </div>
 
-                  {/* General Desktop Behavior */}
                   <div className="space-y-2 rounded-2xl border border-oak bg-cream-soft p-4">
                     <h3 className="font-display text-sm font-bold text-espresso">
-                      Desktop & Battery Comfort
+                      {isVi
+                        ? 'Tiện ích Desktop & Tiết kiệm Pin'
+                        : 'Desktop & Battery Comfort'}
                     </h3>
 
                     <div className="flex items-center justify-between rounded-xl border border-oak/70 bg-cream px-3.5 py-2.5">
                       <div>
                         <div className="text-xs font-bold text-espresso">
-                          Minimize to System Tray on Close
+                          {isVi
+                            ? 'Ẩn xuống khay hệ thống khi đóng'
+                            : 'Minimize to System Tray on Close'}
                         </div>
                         <div className="text-[11px] text-mocha">
-                          Keeps active timers and soundscapes alive in the tray
+                          {isVi
+                            ? 'Giữ bộ đếm và âm thanh tiếp tục chạy nền êm ái'
+                            : 'Keeps active timers and soundscapes alive in the tray'}
                         </div>
                       </div>
                       <button
@@ -1525,11 +2211,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex items-center justify-between rounded-xl border border-oak/70 bg-cream px-3.5 py-2.5">
                       <div>
                         <div className="text-xs font-bold text-espresso">
-                          Eco Idle Mode
+                          {isVi ? 'Chế độ Tiết kiệm (Eco Idle)' : 'Eco Idle Mode'}
                         </div>
                         <div className="text-[11px] text-mocha">
-                          Pauses decorative SVG animations when minimized or
-                          hidden
+                          {isVi
+                            ? 'Tạm dừng hoạt ảnh 2D/3D khi thu nhỏ hoặc ẩn cửa sổ'
+                            : 'Pauses decorative animations when minimized or hidden'}
                         </div>
                       </div>
                       <button
@@ -1564,23 +2251,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                  ============================================================ */}
               {tab === 'data' && (
                 <div className="space-y-4">
-                  {/* Active SQLite Storage Path */}
                   <div className="rounded-2xl border border-oak bg-cream-soft p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <HardDrive className="h-4 w-4 text-sage-dark" />
                         <h3 className="font-display text-sm font-bold text-espresso">
-                          Local SQLite Database
+                          {isVi
+                            ? 'Cơ sở dữ liệu SQLite Cục bộ'
+                            : 'Local SQLite Database'}
                         </h3>
                       </div>
                       <span className="rounded-full bg-sage/25 px-2.5 py-0.5 text-[11px] font-bold text-sage-dark">
-                        {isPortable ? 'Portable Mode' : 'AppData Install'}
+                        {isPortable
+                          ? isVi
+                            ? 'Chế độ Portable'
+                            : 'Portable Mode'
+                          : isVi
+                            ? 'Bản cài AppData'
+                            : 'AppData Install'}
                       </span>
                     </div>
 
                     <p className="mt-1.5 text-xs text-mocha">
-                      100% offline storage using atomic writes — your progress
-                      never leaves your Windows PC.
+                      {isVi
+                        ? 'Lưu trữ 100% trên máy cá nhân với cơ chế ghi nguyên tử an toàn — dữ liệu không bao giờ gửi ra ngoài.'
+                        : '100% offline storage using atomic writes — your progress never leaves your PC.'}
                     </p>
 
                     <div className="mt-3 flex items-center gap-2 rounded-xl border border-oak/75 bg-cream px-3 py-2">
@@ -1596,22 +2291,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-oak bg-cream-soft px-2.5 py-1 text-[11px] font-bold text-espresso hover:bg-oak/45"
                         >
                           <Copy className="h-3 w-3" />
-                          {copiedPath ? 'Copied!' : 'Copy Path'}
+                          {copiedPath
+                            ? isVi
+                              ? 'Đã chép!'
+                              : 'Copied!'
+                            : isVi
+                              ? 'Sao chép'
+                              : 'Copy Path'}
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* Export / Import JSON Backup */}
                   <div className="rounded-2xl border border-oak bg-cream-soft p-4">
                     <h3 className="font-display text-sm font-bold text-espresso">
-                      JSON Backup & Restore
+                      {isVi ? 'Sao lưu & Khôi phục JSON' : 'JSON Backup & Restore'}
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-mocha">
-                      Export your entire Cozy Focus profile, unlocked rooms,
-                      furniture placements, custom soundscapes, and focus
-                      session history as a single portable <code>.json</code>{' '}
-                      file.
+                      {isVi ? (
+                        <>
+                          Xuất toàn bộ hồ sơ Cozy Focus, phòng đã mở, nội thất,
+                          Rừng 3D, preset âm thanh và lịch sử tập trung thành 1
+                          file <code>.json</code> gọn nhẹ.
+                        </>
+                      ) : (
+                        <>
+                          Export your entire Cozy Focus profile, unlocked rooms,
+                          furniture placements, 3D Forest, custom soundscapes,
+                          and focus history as a single portable{' '}
+                          <code>.json</code> file.
+                        </>
+                      )}
                     </p>
 
                     <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -1626,7 +2336,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         ) : (
                           <Download className="h-4 w-4" />
                         )}
-                        Export JSON Backup
+                        {t.exportJson}
                       </button>
 
                       <button
@@ -1640,7 +2350,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         ) : (
                           <Upload className="h-4 w-4" />
                         )}
-                        Import JSON Backup
+                        {t.importJson}
                       </button>
                     </div>
 
@@ -1662,6 +2372,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </p>
                       </div>
                     )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-oak bg-cream-soft p-4">
+                    <div>
+                      <h3 className="font-display text-sm font-bold text-espresso">
+                        {t.licenseModalTitle}
+                      </h3>
+                      <p className="mt-0.5 text-[11px] text-mocha">
+                        {t.licenseModalSubtitle}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => triggerOpenLicenseModal()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-oak-dark bg-cream px-3.5 py-2 font-display text-xs font-bold text-espresso transition-colors hover:bg-oak/45"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-sage-dark" />
+                      {t.viewLicense}
+                    </button>
                   </div>
                 </div>
               )}

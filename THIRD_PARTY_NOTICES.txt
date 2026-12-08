@@ -1,0 +1,34 @@
+Cozy Focus v1.1.0 - Open-Source License & Compliance Notice
+===============================================================
+
+1. Application License (MIT)
+----------------------------
+Cozy Focus is licensed under the MIT License:
+Copyright (c) 2026 kn-tc
+
+Full license text is provided in LICENSE / LICENSE.txt in the Cozy Focus
+installation directory.
+
+2. Offline & Zero-Telemetry Privacy Guarantee
+---------------------------------------------
+- All focus sessions, tags, brain-dump notes, room placements, 3D forest trees,
+  settings, and audio mixer presets are stored 100% locally in SQLite on your
+  device.
+- Cozy Focus contains NO analytics SDKs, NO ad trackers, and NO background
+  telemetry or data-exfiltration code.
+
+3. Third-Party Open-Source Software Attributions
+------------------------------------------------
+This software includes and builds upon the following open-source libraries,
+all under permissive licenses compatible with commercial and personal use:
+
+- Electron (https://www.electronjs.org/) - MIT License
+- React & React DOM (https://react.dev/) - MIT License
+- Three.js (https://threejs.org/) - MIT License
+- sql.js (https://sql.js.org/) - MIT License
+- Framer Motion (https://motion.dev/) - MIT License
+- Zustand (https://zustand-demo.pmnd.rs/) - MIT License
+- Lucide Icons (https://lucide.dev/) - ISC License
+- Tailwind CSS (https://tailwindcss.com/) - MIT License
+- Capacitor Core / App / Android (https://capacitorjs.com/) - MIT License
+- Fontsource Nunito & Quicksand (https://fontsource.org/) - SIL OFL-1.1 / MIT

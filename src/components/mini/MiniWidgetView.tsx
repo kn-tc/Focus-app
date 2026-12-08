@@ -10,6 +10,7 @@ import {
 import type { BeanState, FocusPhase } from '../../core/types';
 import { useFocusStore } from '../../core/store';
 import { soundEngine } from '../../core/soundEngine';
+import { useT } from '../../core/i18n';
 import { BeanActor } from '../diorama/BeanActor';
 
 // ============================================================================
@@ -44,40 +45,6 @@ function formatTimerClock(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function getPhaseBadge(phase: FocusPhase, mode: 'COUNTDOWN' | 'FLOWTIME'): {
-  label: string;
-  className: string;
-} {
-  switch (phase) {
-    case 'FOCUSING':
-      return {
-        label: mode === 'FLOWTIME' ? 'Flow' : 'Focus',
-        className: 'bg-terracotta/15 text-terracotta-dark',
-      };
-    case 'BREAK':
-      return {
-        label: 'Break',
-        className: 'bg-sage/25 text-sage-dark',
-      };
-    case 'COMPLETED':
-      return {
-        label: 'Done',
-        className: 'bg-sage/30 text-sage-dark',
-      };
-    case 'FAILED':
-      return {
-        label: 'Paused',
-        className: 'bg-oak/60 text-mocha',
-      };
-    case 'IDLE':
-    default:
-      return {
-        label: 'Ready',
-        className: 'bg-honey/40 text-espresso',
-      };
-  }
-}
-
 export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
   const focus = useFocusStore((s) => s.focus);
   const profile = useFocusStore((s) => s.profile);
@@ -86,6 +53,8 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
   const updateMixer = useFocusStore((s) => s.updateMixer);
   const setFocusTick = useFocusStore((s) => s.setFocusTick);
   const toggleMiniMode = useFocusStore((s) => s.toggleMiniMode);
+  const { lang, t } = useT();
+  const isVi = lang === 'vi';
 
   const [actionBusy, setActionBusy] = useState(false);
 
@@ -106,13 +75,40 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
     return Math.max(0, Math.min(100, Math.round(raw * 100)));
   }, [focus.progress]);
 
-  const phaseBadge = getPhaseBadge(focus.phase, focus.mode);
+  const phaseBadge = useMemo(() => {
+    switch (focus.phase) {
+      case 'FOCUSING':
+        return {
+          label: focus.mode === 'FLOWTIME' ? (isVi ? 'Flow' : 'Flow') : t.focus,
+          className: 'bg-terracotta/15 text-terracotta-dark',
+        };
+      case 'BREAK':
+        return {
+          label: t.breakPhase,
+          className: 'bg-sage/25 text-sage-dark',
+        };
+      case 'COMPLETED':
+        return {
+          label: isVi ? 'Xong' : 'Done',
+          className: 'bg-sage/30 text-sage-dark',
+        };
+      case 'FAILED':
+        return {
+          label: isVi ? 'Đã dừng' : 'Paused',
+          className: 'bg-oak/60 text-mocha',
+        };
+      case 'IDLE':
+      default:
+        return {
+          label: isVi ? 'Sẵn sàng' : 'Ready',
+          className: 'bg-honey/40 text-espresso',
+        };
+    }
+  }, [focus.phase, focus.mode, isVi, t]);
 
   const handleToggleMute = () => {
-    const nextMuted = !mixer.muted;
+    const nextMuted = soundEngine.toggleMute();
     updateMixer({ muted: nextMuted });
-    soundEngine.setMuted(nextMuted);
-    void window.focusApi?.setAudioMuted(nextMuted);
   };
 
   const handleExpand = () => {
@@ -149,7 +145,6 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
         setActionBusy(false);
       }
     } else {
-      // Beyond 30s grace window: expand main window so user can choose Mindful Abort or Give Up safely
       handleExpand();
     }
   };
@@ -166,6 +161,19 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
       setActionBusy(false);
     }
   };
+
+  const beanName = profile?.beanName ?? 'Bean';
+  const subtitle =
+    focus.intention?.trim() ||
+    (focus.phase === 'BREAK'
+      ? t.breakRestHint
+      : focus.phase === 'FOCUSING'
+        ? isVi
+          ? `${beanName} đang đan len cùng bạn`
+          : `${beanName} is knitting with you`
+        : isVi
+          ? `${beanName} sẵn sàng tập trung`
+          : `${beanName} is ready to focus`);
 
   return (
     <div className="app-drag flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border border-oak bg-cream px-3 py-2.5 text-espresso select-none shadow-lg">
@@ -200,7 +208,7 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
               <button
                 type="button"
                 onClick={handleToggleMute}
-                title={mixer.muted ? 'Unmute Audio' : 'Mute Audio'}
+                title={mixer.muted ? t.miniUnmute : t.miniMute}
                 className={`flex h-6 w-6 items-center justify-center rounded-lg border transition-colors ${
                   mixer.muted
                     ? 'border-terracotta/50 bg-terracotta text-white'
@@ -219,7 +227,11 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
                   type="button"
                   onClick={() => void handleFinishFlowtime()}
                   disabled={actionBusy}
-                  title="Finish Flowtime & collect rewards"
+                  title={
+                    isVi
+                      ? 'Hoàn thành Flowtime & nhận thưởng'
+                      : 'Finish Flowtime & collect rewards'
+                  }
                   className="flex h-6 w-6 items-center justify-center rounded-lg bg-sage-dark text-white transition-colors hover:bg-sage disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
@@ -233,8 +245,10 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
                   disabled={actionBusy}
                   title={
                     focus.canGraceCancel
-                      ? 'Cancel (30s grace window)'
-                      : 'Open main window to pause/stop'
+                      ? t.cancelGrace
+                      : isVi
+                        ? 'Mở cửa sổ chính để dừng phiên'
+                        : 'Open main window to pause/stop'
                   }
                   className="flex h-6 w-6 items-center justify-center rounded-lg border border-oak bg-cream-soft text-terracotta hover:bg-terracotta/15 disabled:opacity-50"
                 >
@@ -247,7 +261,7 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
                   type="button"
                   onClick={() => void handleSkipBreak()}
                   disabled={actionBusy}
-                  title="Skip Break"
+                  title={t.skipBreak}
                   className="flex h-6 w-6 items-center justify-center rounded-lg border border-oak bg-cream-soft text-sage-dark hover:bg-sage/20 disabled:opacity-50"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
@@ -257,7 +271,7 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
               <button
                 type="button"
                 onClick={handleExpand}
-                title="Expand to Main Window"
+                title={t.miniExpand}
                 className="flex h-6 w-6 items-center justify-center rounded-lg border border-oak bg-cream-soft text-espresso transition-colors hover:bg-oak/65"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -282,12 +296,7 @@ export const MiniWidgetView: React.FC<MiniWidgetViewProps> = ({ onExpand }) => {
             className="truncate text-[11px] font-semibold text-mocha"
             title={focus.intention || undefined}
           >
-            {focus.intention?.trim() ||
-              (focus.phase === 'BREAK'
-                ? 'Rest your eyes — breathe softly'
-                : focus.phase === 'FOCUSING'
-                  ? `${profile?.beanName ?? 'Bean'} is knitting with you`
-                  : `${profile?.beanName ?? 'Bean'} is ready to focus`)}
+            {subtitle}
           </p>
         </div>
       </div>

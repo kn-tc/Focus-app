@@ -1,6 +1,6 @@
 {
   "name": "cozy-focus",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Offline-first cozy desktop productivity companion for Windows",
   "author": "Cozy Focus",
   "license": "MIT",
@@ -27,6 +27,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "sql.js": "^1.12.0",
+    "three": "^0.187.0",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
@@ -36,6 +37,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/sql.js": "^1.4.9",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",

@@ -1,16 +1,21 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
-import type { BeanState, FurnitureDef, Placement, RoomDef, RoomSlotDef } from '../../core/types';
+import type {
+  BeanState,
+  CircadianOverride,
+  FurnitureDef,
+  Placement,
+  RoomDef,
+  RoomSlotDef,
+  VfxQuality,
+  WeatherEffect,
+} from '../../core/types';
 import { getFurnitureById, getRoomById, ROOMS } from '../../data/catalog';
+import { useT } from '../../core/i18n';
 import { BeanActor } from './BeanActor';
+import { Room3DBackdrop } from './Room3DBackdrop';
 
-export type CircadianOverride =
-  | 'auto'
-  | 'dawn'
-  | 'morning'
-  | 'afternoon'
-  | 'golden'
-  | 'night';
+export type { CircadianOverride, WeatherEffect };
 
 export interface RoomCanvasProps {
   roomId: string;
@@ -28,6 +33,14 @@ export interface RoomCanvasProps {
   ecoPaused?: boolean;
   /** Optional lighting override from Settings ('auto' follows real local hour). */
   circadianOverride?: CircadianOverride;
+  /** Optional weather / ambient background animation ('auto' adapts per room). */
+  weatherEffect?: WeatherEffect;
+  /** Real-time 3D & VFX visual quality tier. */
+  vfxQuality?: VfxQuality;
+  /** OS Dark/Light mode state pushed from Electron nativeTheme or matchMedia. */
+  systemIsDark?: boolean;
+  /** When true, 'auto' lighting smoothly reacts to OS Dark mode + local clock. */
+  systemSyncBackground?: boolean;
   /** Optional 0..23 hour override for preview/testing circadian lighting. */
   circadianHourOverride?: number;
   className?: string;
@@ -205,6 +218,7 @@ const BREATH_CYCLE_SEC = 14; // 4s Inhale + 4s Hold + 6s Exhale
 const BreakBreathingOverlay: React.FC<{ ecoPaused: boolean }> = ({
   ecoPaused,
 }) => {
+  const { t } = useT();
   const [tickSec, setTickSec] = useState(0);
 
   useEffect(() => {
@@ -218,7 +232,8 @@ const BreakBreathingOverlay: React.FC<{ ecoPaused: boolean }> = ({
   const phaseInfo = useMemo(() => {
     if (tickSec < 4) {
       return {
-        label: 'Breathe in slowly',
+        tag: t.inhale,
+        label: t.breatheIn,
         remaining: 4 - tickSec,
         targetScale: 1.24,
         ringOpacity: 0.72,
@@ -226,19 +241,21 @@ const BreakBreathingOverlay: React.FC<{ ecoPaused: boolean }> = ({
     }
     if (tickSec < 8) {
       return {
-        label: 'Hold gently',
+        tag: t.hold,
+        label: t.holdSoftly,
         remaining: 8 - tickSec,
         targetScale: 1.24,
         ringOpacity: 0.85,
       };
     }
     return {
-      label: 'Exhale softly',
+      tag: t.exhale,
+      label: t.breatheOut,
       remaining: 14 - tickSec,
       targetScale: 0.88,
       ringOpacity: 0.45,
     };
-  }, [tickSec]);
+  }, [tickSec, t]);
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-5 z-30 flex justify-center">
@@ -271,10 +288,10 @@ const BreakBreathingOverlay: React.FC<{ ecoPaused: boolean }> = ({
 
         <div className="text-left">
           <p className="font-display text-sm font-bold text-espresso">
-            {phaseInfo.label}
+            {phaseInfo.tag} — {phaseInfo.label}
           </p>
           <p className="text-[11px] font-semibold text-mocha">
-            4-4-6 Soft Fascination Break
+            4-4-6 {t.softFascinationBreak}
           </p>
         </div>
       </div>
@@ -1093,6 +1110,548 @@ const FurnitureIllustration: React.FC<{
         </g>
       );
 
+    // ========================================================================
+    // COZY LIBRARY (8 variants)
+    // ========================================================================
+    case 'persian_rug':
+      return (
+        <g>
+          <rect x="12" y="14" width={w - 24} height={h - 24} rx="18" fill="#5D7862" stroke={OUTLINE} strokeWidth="2.6" />
+          <rect x="24" y="24" width={w - 48} height={h - 44} rx="12" fill="#829B84" stroke="#E8C27A" strokeWidth="2.6" strokeDasharray="8 5" />
+          <ellipse cx={w / 2} cy={h * 0.52} rx={w * 0.22} ry={h * 0.22} fill="#C96F56" opacity={0.65} stroke="#F2CC8F" strokeWidth="2" />
+          <ellipse cx={w / 2} cy={h * 0.52} rx={w * 0.1} ry={h * 0.1} fill="#FAF6F0" opacity={0.7} />
+        </g>
+      );
+
+    case 'ladder_bookcase':
+      return (
+        <g>
+          {/* Towering walnut bookcase */}
+          <rect x="8" y="8" width={w - 16} height={h - 12} rx="8" fill="#7D563B" stroke={OUTLINE} strokeWidth="3" />
+          <rect x="18" y="20" width={w - 36} height={h - 34} rx="4" fill="#5A3C28" />
+          {[76, 134, 192, 248].map((sy) => (
+            <rect key={sy} x="16" y={sy} width={w - 32} height="8" fill="#9E714C" stroke={OUTLINE} strokeWidth="1.8" />
+          ))}
+          {/* Packed antique volumes across shelves */}
+          {[32, 90, 148, 206].map((by, row) => (
+            <g key={by}>
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+                const colors = ['#A65642', '#5F7F65', '#D6A85C', '#7A6378', '#C88D5A', '#4F6475', '#B87255', '#E2CFA8'];
+                const bh = 34 + ((i + row) % 3) * 5;
+                return (
+                  <rect
+                    key={i}
+                    x={24 + i * 21}
+                    y={by + (44 - bh)}
+                    width="17"
+                    height={bh}
+                    rx="2"
+                    fill={colors[(i + row * 2) % colors.length]}
+                    stroke={OUTLINE}
+                    strokeWidth="1.6"
+                  />
+                );
+              })}
+            </g>
+          ))}
+          {/* Brass rolling rail + wooden ladder */}
+          <line x1="12" y1="22" x2={w - 12} y2="22" stroke="#E3B96A" strokeWidth="4" strokeLinecap="round" />
+          <g stroke="#D4A56A" strokeWidth="5" strokeLinecap="round">
+            <line x1={w - 64} y1="22" x2={w - 86} y2={h - 6} />
+            <line x1={w - 28} y1="22" x2={w - 50} y2={h - 6} />
+          </g>
+          {[62, 108, 154, 200, 246].map((ry, idx) => (
+            <line
+              key={ry}
+              x1={w - 67 - idx * 4}
+              y1={ry}
+              x2={w - 31 - idx * 4}
+              y2={ry}
+              stroke="#E6C28F"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
+      );
+
+    case 'antique_globe':
+      return (
+        <g>
+          {/* Turned walnut tripod stand */}
+          <ellipse cx={w / 2} cy={h - 10} rx="26" ry="8" fill="#8C6244" stroke={OUTLINE} strokeWidth="2.4" />
+          <rect x={w / 2 - 5} y="82" width="10" height={h - 94} rx="3" fill="#9E714C" stroke={OUTLINE} strokeWidth="2.2" />
+          {/* Brass meridian arc */}
+          <path d={`M ${w / 2 - 4} 16 A 36 36 0 1 1 ${w / 2 - 4} 88`} fill="none" stroke="#D9A85B" strokeWidth="4.5" strokeLinecap="round" />
+          {/* Parchment world sphere */}
+          <circle cx={w / 2} cy="52" r="29" fill="#E8D7B4" stroke={OUTLINE} strokeWidth="2.6" />
+          <path d={`M ${w / 2 - 14} 40 Q ${w / 2 - 4} 34 ${w / 2 + 8} 44 Q ${w / 2 + 4} 58 ${w / 2 - 10} 54 Z`} fill="#8EA274" opacity={0.75} />
+          <path d={`M ${w / 2 + 6} 54 Q ${w / 2 + 18} 52 ${w / 2 + 20} 66 Q ${w / 2 + 10} 72 ${w / 2 + 4} 62 Z`} fill="#A3B18A" opacity={0.75} />
+        </g>
+      );
+
+    case 'wingback_chair':
+      return (
+        <g>
+          {/* Turned wooden legs */}
+          <rect x="42" y="150" width="12" height="24" rx="3" fill="#734E34" stroke={OUTLINE} strokeWidth="2.2" />
+          <rect x={w - 54} y="150" width="12" height="24" rx="3" fill="#734E34" stroke={OUTLINE} strokeWidth="2.2" />
+          {/* Tall wingback silhouette */}
+          <path d={`M 36 146 L 26 42 Q 36 18 68 24 L ${w - 68} 24 Q ${w - 36} 18 ${w - 26} 42 L ${w - 36} 146 Z`} fill="#B56E4B" stroke={OUTLINE} strokeWidth="2.8" strokeLinejoin="round" />
+          {/* Tufted leather buttons */}
+          {[
+            [w / 2 - 34, 58], [w / 2, 58], [w / 2 + 34, 58],
+            [w / 2 - 20, 84], [w / 2 + 20, 84],
+          ].map(([bx, by], idx) => (
+            <circle key={idx} cx={bx} cy={by} r="3.5" fill="#7D4329" />
+          ))}
+          {/* Rolled armrests */}
+          <rect x="18" y="88" width="32" height="62" rx="14" fill="#C47C58" stroke={OUTLINE} strokeWidth="2.6" />
+          <rect x={w - 50} y="88" width="32" height="62" rx="14" fill="#C47C58" stroke={OUTLINE} strokeWidth="2.6" />
+          {/* Plump seat cushion */}
+          <rect x="44" y="108" width={w - 88} height="44" rx="12" fill="#CE8864" stroke={OUTLINE} strokeWidth="2.6" />
+          {/* Draped cream wool throw */}
+          <path d={`M ${w - 72} 84 Q ${w - 44} 82 ${w - 32} 102 L ${w - 26} 152 Q ${w - 50} 158 ${w - 68} 150 Z`} fill="#FAF6F0" stroke={OUTLINE} strokeWidth="2.2" />
+        </g>
+      );
+
+    case 'banker_lamp':
+      return (
+        <g>
+          {glowOn && (
+            <ellipse cx={w / 2} cy={h * 0.56} rx="58" ry="44" fill="#F2CC8F" opacity={lampGlowOpacity * 0.45} />
+          )}
+          <ellipse cx={w / 2} cy={h - 10} rx="22" ry="7" fill="#D4A455" stroke={OUTLINE} strokeWidth="2.4" />
+          <rect x={w / 2 - 4} y="42" width="8" height={h - 54} rx="3" fill="#D4A455" stroke={OUTLINE} strokeWidth="2" />
+          {/* Classic emerald glass banker shade */}
+          <path d={`M 14 48 Q ${w / 2} 14 ${w - 14} 48 Z`} fill="#4E8C67" stroke={OUTLINE} strokeWidth="2.6" strokeLinejoin="round" />
+          <rect x="16" y="46" width={w - 32} height="8" rx="3" fill={glowOn ? '#FFF2B8' : '#E6D5B8'} stroke={OUTLINE} strokeWidth="1.8" />
+        </g>
+      );
+
+    case 'wall_astrolabe':
+      return (
+        <g>
+          {glowOn && (
+            <circle cx={w / 2} cy={h / 2} r="44" fill="#F2CC8F" opacity={lampGlowOpacity * 0.35} />
+          )}
+          <circle cx={w / 2} cy={h / 2} r="36" fill="none" stroke="#D9A85B" strokeWidth="4" />
+          <circle cx={w / 2} cy={h / 2} r="24" fill="none" stroke="#C49243" strokeWidth="2.4" strokeDasharray="5 4" />
+          <ellipse cx={w / 2} cy={h / 2} rx="34" ry="13" transform={`rotate(-26 ${w / 2} ${h / 2})`} fill="none" stroke="#E3B96A" strokeWidth="2.4" />
+          <circle cx={w / 2} cy={h / 2} r="7" fill="#F2CC8F" stroke={OUTLINE} strokeWidth="2" />
+          <circle cx={w / 2 + 24} cy={h / 2 - 14} r="4" fill="#FAF6F0" stroke={OUTLINE} strokeWidth="1.5" />
+        </g>
+      );
+
+    case 'folio_stand':
+      return (
+        <g>
+          {/* Wooden table stand */}
+          <line x1="28" y1="62" x2="22" y2={h - 6} stroke={OUTLINE} strokeWidth="5.5" strokeLinecap="round" />
+          <line x1={w - 28} y1="62" x2={w - 22} y2={h - 6} stroke={OUTLINE} strokeWidth="5.5" strokeLinecap="round" />
+          <line x1="28" y1="62" x2="22" y2={h - 6} stroke="#9E714C" strokeWidth="3" strokeLinecap="round" />
+          <line x1={w - 28} y1="62" x2={w - 22} y2={h - 6} stroke="#9E714C" strokeWidth="3" strokeLinecap="round" />
+          <rect x="14" y="52" width={w - 28} height="14" rx="6" fill="#C9A276" stroke={OUTLINE} strokeWidth="2.4" />
+          {/* Open illuminated book */}
+          <path d="M 24 50 L 58 44 L 92 50 L 92 34 L 58 28 L 24 34 Z" fill="#FAF6F0" stroke={OUTLINE} strokeWidth="2.2" strokeLinejoin="round" />
+          <line x1="58" y1="28" x2="58" y2="46" stroke={OUTLINE} strokeWidth="2" />
+          {/* Steaming tea cup */}
+          <rect x="104" y="34" width="20" height="18" rx="4" fill="#6E8570" stroke={OUTLINE} strokeWidth="2" />
+          <GentleSteam x={114} y={28} ecoPaused={ecoPaused} />
+        </g>
+      );
+
+    case 'owl_bookstack':
+      return (
+        <g>
+          {/* Stack of thick leatherbound tomes */}
+          <rect x="16" y="84" width="116" height="20" rx="4" fill="#8C5343" stroke={OUTLINE} strokeWidth="2.4" />
+          <rect x="24" y="66" width="100" height="18" rx="4" fill="#5D7862" stroke={OUTLINE} strokeWidth="2.4" />
+          <rect x="34" y="50" width="82" height="16" rx="4" fill="#C99B58" stroke={OUTLINE} strokeWidth="2.2" />
+          {/* Round sleepy barn owl perched on top */}
+          <motion.g
+            style={{ originX: '75px', originY: '50px' }}
+            animate={ecoPaused ? { scaleY: 1 } : { scaleY: [1, 1.04, 1] }}
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : { duration: 4.4, repeat: Infinity, ease: 'easeInOut' }
+            }
+          >
+            <ellipse cx="75" cy="34" rx="22" ry="20" fill="#D9BE9B" stroke={OUTLINE} strokeWidth="2.4" />
+            <ellipse cx="75" cy="32" rx="15" ry="12" fill="#FAF6F0" />
+            {/* Ear tufts */}
+            <path d="M 58 20 L 56 10 L 66 16 Z" fill="#C4A076" stroke={OUTLINE} strokeWidth="2" strokeLinejoin="round" />
+            <path d="M 92 20 L 94 10 L 84 16 Z" fill="#C4A076" stroke={OUTLINE} strokeWidth="2" strokeLinejoin="round" />
+            {/* Closed serene eyes + tiny beak */}
+            <path d="M 65 30 Q 69 34 73 30 M 77 30 Q 81 34 85 30" stroke={OUTLINE} strokeWidth="2" strokeLinecap="round" fill="none" />
+            <path d="M 73 34 L 77 34 L 75 39 Z" fill="#E0945F" />
+          </motion.g>
+        </g>
+      );
+
+    // ========================================================================
+    // RAINY ROOFTOP LOFT (8 variants)
+    // ========================================================================
+    case 'chunky_rug':
+      return (
+        <g>
+          <rect x="14" y="16" width={w - 28} height={h - 28} rx="28" fill="#E5DAC8" stroke={OUTLINE} strokeWidth="2.6" />
+          {[32, 54, 76].map((ry) => (
+            <path
+              key={ry}
+              d={`M 36 ${ry} Q ${w * 0.25} ${ry - 8} ${w * 0.5} ${ry} T ${w - 36} ${ry}`}
+              fill="none"
+              stroke="#C9B79D"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
+      );
+
+    case 'pallet_daybed':
+      return (
+        <g>
+          {/* Low wooden pallet frame */}
+          <rect x="14" y="114" width={w - 28} height="38" rx="6" fill="#B58B61" stroke={OUTLINE} strokeWidth="2.6" />
+          <line x1="20" y1="133" x2={w - 20} y2="133" stroke={OUTLINE} strokeWidth="2" />
+          {/* Soft thick mist-blue mattress */}
+          <rect x="18" y="80" width={w - 36} height="38" rx="14" fill="#8EA2B5" stroke={OUTLINE} strokeWidth="2.6" />
+          {/* Cozy bolster & knit pillows */}
+          <rect x="28" y="48" width="66" height="40" rx="14" fill="#FAF6F0" stroke={OUTLINE} strokeWidth="2.4" transform="rotate(-6 61 68)" />
+          <rect x="92" y="54" width="56" height="34" rx="12" fill="#F2CC8F" stroke={OUTLINE} strokeWidth="2.2" transform="rotate(4 120 71)" />
+          {/* Folded waffle blanket */}
+          <path d={`M ${w - 110} 78 L ${w - 26} 78 L ${w - 22} 134 Q ${w - 66} 142 ${w - 108} 132 Z`} fill="#E07A5F" stroke={OUTLINE} strokeWidth="2.4" />
+        </g>
+      );
+
+    case 'edison_garland':
+      return (
+        <g>
+          <path d={`M 10 14 Q ${w * 0.25} 58 ${w * 0.5} 30 Q ${w * 0.75} 58 ${w - 10} 14`} stroke={OUTLINE} strokeWidth="2.6" fill="none" />
+          {[0.12, 0.28, 0.44, 0.56, 0.72, 0.88].map((t, i) => {
+            const bx = 14 + t * (w - 28);
+            const by = 22 + Math.sin(t * Math.PI * 2) * 10 + (i % 2 === 0 ? 18 : 10);
+            return (
+              <g key={i}>
+                <motion.circle
+                  cx={bx}
+                  cy={by + 12}
+                  r={glowOn ? 24 : 15}
+                  fill="#F2BE72"
+                  animate={
+                    ecoPaused
+                      ? { opacity: glowOn ? 0.42 : 0.2 }
+                      : { opacity: glowOn ? [0.3, 0.6, 0.3] : [0.16, 0.3, 0.16] }
+                  }
+                  transition={
+                    ecoPaused
+                      ? { duration: 0.2 }
+                      : { duration: 2.8 + i * 0.3, repeat: Infinity, ease: 'easeInOut' }
+                  }
+                />
+                <rect x={bx - 3.5} y={by - 1} width="7" height="6" rx="1.5" fill="#5D514B" />
+                <ellipse cx={bx} cy={by + 12} rx="7.5" ry="10" fill="#FFF0BD" stroke={OUTLINE} strokeWidth="1.8" />
+              </g>
+            );
+          })}
+        </g>
+      );
+
+    case 'lofi_desk':
+      return (
+        <g>
+          {/* Birch legs */}
+          <rect x="18" y="84" width="12" height="86" rx="4" fill="#BA9369" stroke={OUTLINE} strokeWidth="2.4" />
+          <rect x={w - 30} y="84" width="12" height="86" rx="4" fill="#BA9369" stroke={OUTLINE} strokeWidth="2.4" />
+          {/* Tabletop */}
+          <rect x="8" y="68" width={w - 16} height="18" rx="6" fill="#E0C39C" stroke={OUTLINE} strokeWidth="2.6" />
+          {/* Mini synth keyboard */}
+          <rect x="24" y="48" width="96" height="20" rx="4" fill="#4E4846" stroke={OUTLINE} strokeWidth="2" />
+          {[0, 1, 2, 3, 4, 5, 6].map((k) => (
+            <rect key={k} x={30 + k * 12} y="54" width="9" height="12" rx="1" fill="#FAF6F0" />
+          ))}
+          {/* Cassette deck / speaker */}
+          <rect x="132" y="32" width="76" height="36" rx="6" fill="#6F8091" stroke={OUTLINE} strokeWidth="2.2" />
+          <rect x="142" y="42" width="38" height="16" rx="3" fill="#FAF6F0" stroke={OUTLINE} strokeWidth="1.6" />
+          <circle cx="154" cy="50" r="3.5" fill="#3D322C" />
+          <circle cx="168" cy="50" r="3.5" fill="#3D322C" />
+          <circle cx="194" cy="50" r="7" fill="#3D322C" />
+        </g>
+      );
+
+    case 'sky_telescope':
+      return (
+        <g>
+          {/* Wooden tripod */}
+          <line x1="48" y1="68" x2="18" y2={h - 6} stroke={OUTLINE} strokeWidth="5.5" strokeLinecap="round" />
+          <line x1="48" y1="68" x2="78" y2={h - 6} stroke={OUTLINE} strokeWidth="5.5" strokeLinecap="round" />
+          <line x1="48" y1="68" x2="48" y2={h - 10} stroke={OUTLINE} strokeWidth="5" strokeLinecap="round" />
+          <line x1="48" y1="68" x2="18" y2={h - 6} stroke="#A87E56" strokeWidth="3" strokeLinecap="round" />
+          <line x1="48" y1="68" x2="78" y2={h - 6} stroke="#A87E56" strokeWidth="3" strokeLinecap="round" />
+          {/* Angled brass telescope tube */}
+          <g transform="rotate(-28 48 64)">
+            <rect x="14" y="54" width="72" height="18" rx="7" fill="#D9A85B" stroke={OUTLINE} strokeWidth="2.6" />
+            <rect x="74" y="51" width="14" height="24" rx="4" fill="#F2CC8F" stroke={OUTLINE} strokeWidth="2.4" />
+            <rect x="6" y="58" width="12" height="10" rx="3" fill="#6D5D53" stroke={OUTLINE} strokeWidth="2" />
+          </g>
+        </g>
+      );
+
+    case 'city_print':
+      return (
+        <g>
+          <rect x="8" y="8" width={w - 16} height={h - 16} rx="8" fill="#5D514B" stroke={OUTLINE} strokeWidth="2.8" />
+          <rect x="16" y="16" width={w - 32} height={h - 32} rx="4" fill="#46566E" />
+          {/* Rainy night skyline silhouettes */}
+          <rect x="24" y="50" width="18" height="42" fill="#2F3B4F" />
+          <rect x="46" y="34" width="24" height="58" fill="#253042" />
+          <rect x="74" y="44" width="20" height="48" fill="#2F3B4F" />
+          <rect x="98" y="28" width="22" height="64" fill="#253042" />
+          {/* Warm glowing apartment windows */}
+          {[
+            [52, 44], [60, 44], [52, 56], [80, 56], [104, 40], [112, 52], [30, 62],
+          ].map(([wx, wy], i) => (
+            <rect key={i} x={wx} y={wy} width="5" height="6" rx="1" fill="#F2CC8F" />
+          ))}
+        </g>
+      );
+
+    case 'cocoa_tray':
+      return (
+        <g>
+          {glowOn && (
+            <circle cx="48" cy="36" r="36" fill="#F2CC8F" opacity={lampGlowOpacity * 0.4} />
+          )}
+          {/* Low cedar tray */}
+          <rect x="14" y="58" width={w - 28} height="16" rx="6" fill="#C89E72" stroke={OUTLINE} strokeWidth="2.4" />
+          <rect x="26" y="74" width="12" height="24" rx="3" fill="#A67C55" stroke={OUTLINE} strokeWidth="2.2" />
+          <rect x={w - 38} y="74" width="12" height="24" rx="3" fill="#A67C55" stroke={OUTLINE} strokeWidth="2.2" />
+          {/* Glowing mini lantern */}
+          <rect x="34" y="30" width="26" height="28" rx="8" fill={glowOn ? '#FFF1C2' : '#F2CC8F'} stroke={OUTLINE} strokeWidth="2.2" />
+          {/* Steaming cocoa mug */}
+          <rect x="94" y="34" width="26" height="24" rx="5" fill="#E07A5F" stroke={OUTLINE} strokeWidth="2.2" />
+          <path d="M 120 40 Q 128 40 128 46 Q 128 52 120 52" stroke={OUTLINE} strokeWidth="2.4" fill="none" />
+          <circle cx="103" cy="36" r="3.5" fill="#FAF6F0" />
+          <circle cx="111" cy="36" r="3.2" fill="#FAF6F0" />
+          <GentleSteam x={107} y={28} ecoPaused={ecoPaused} />
+        </g>
+      );
+
+    case 'vintage_stove':
+      return (
+        <g>
+          <ellipse cx={w / 2} cy="68" rx="52" ry="38" fill="#F2A466" opacity={0.2 + lampGlowOpacity * 0.34} />
+          {/* Cast-iron stove body */}
+          <rect x="26" y="38" width="84" height="62" rx="10" fill="#4A4442" stroke={OUTLINE} strokeWidth="2.8" />
+          <rect x="34" y="98" width="10" height="10" rx="2" fill="#3D322C" />
+          <rect x="92" y="98" width="10" height="10" rx="2" fill="#3D322C" />
+          {/* Glowing stove grate */}
+          <rect x="44" y="54" width="48" height="30" rx="6" fill="#E07A5F" stroke={OUTLINE} strokeWidth="2" />
+          <motion.rect
+            x="50"
+            y="60"
+            width="36"
+            height="18"
+            rx="4"
+            fill="#F2CC8F"
+            animate={ecoPaused ? { opacity: 0.8 } : { opacity: [0.65, 1, 0.65] }}
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : { duration: 1.6, repeat: Infinity, ease: 'easeInOut' }
+            }
+          />
+          {/* Simmering copper kettle on top */}
+          <ellipse cx={w / 2} cy="28" rx="22" ry="13" fill="#D68658" stroke={OUTLINE} strokeWidth="2.2" />
+          <path d={`M ${w / 2 - 14} 22 Q ${w / 2} 8 ${w / 2 + 14} 22`} fill="none" stroke={OUTLINE} strokeWidth="2.4" />
+          <GentleSteam x={w / 2 + 16} y={14} ecoPaused={ecoPaused} />
+        </g>
+      );
+
+    // ========================================================================
+    // SAKURA COURTYARD (8 variants)
+    // ========================================================================
+    case 'tatami_mat':
+      return (
+        <g>
+          <rect x="10" y="14" width={w - 20} height={h - 24} rx="12" fill="#C4CE9F" stroke={OUTLINE} strokeWidth="2.6" />
+          {/* Blossom brocade tatami borders */}
+          <rect x="10" y="14" width="18" height={h - 24} rx="4" fill="#D998A2" stroke={OUTLINE} strokeWidth="2" />
+          <rect x={w - 28} y="14" width="18" height={h - 24} rx="4" fill="#D998A2" stroke={OUTLINE} strokeWidth="2" />
+          <line x1={w / 2} y1="16" x2={w / 2} y2={h - 12} stroke="#8D9C6D" strokeWidth="3" />
+          {[32, 48, 64, 80].map((ly) => (
+            <line key={ly} x1="34" y1={ly} x2={w - 34} y2={ly} stroke="#AEB989" strokeWidth="1.4" opacity={0.6} />
+          ))}
+        </g>
+      );
+
+    case 'blossom_tree':
+      return (
+        <g>
+          {/* Gnarled cherry wood trunk & sweeping branches */}
+          <path d="M 62 338 Q 74 240 60 156 Q 54 114 96 90 M 64 210 Q 124 166 188 134 M 72 152 Q 134 94 214 78" stroke="#6E4E3D" strokeWidth="18" strokeLinecap="round" fill="none" />
+          <path d="M 62 338 Q 74 240 60 156 Q 54 114 96 90 M 64 210 Q 124 166 188 134 M 72 152 Q 134 94 214 78" stroke={OUTLINE} strokeWidth="2.5" strokeLinecap="round" fill="none" opacity={0.45} />
+          {/* Billowing sakura blossom clouds */}
+          {[
+            [68, 86, 46, '#F4C7D0'],
+            [126, 66, 52, '#F7D6DD'],
+            [188, 82, 44, '#EEB4C0'],
+            [154, 126, 38, '#F4C7D0'],
+            [212, 120, 32, '#F8DEE4'],
+            [42, 126, 34, '#EEB4C0'],
+          ].map(([cx, cy, r, fill], idx) => (
+            <circle
+              key={idx}
+              cx={cx as number}
+              cy={cy as number}
+              r={r as number}
+              fill={fill as string}
+              stroke="#D89AA7"
+              strokeWidth="2"
+            />
+          ))}
+        </g>
+      );
+
+    case 'furin_chime':
+      return (
+        <g>
+          <line x1={w / 2} y1="0" x2={w / 2} y2="24" stroke={OUTLINE} strokeWidth="2.2" />
+          <motion.g
+            style={{ originX: `${w / 2}px`, originY: '24px' }}
+            animate={ecoPaused ? { rotate: 0 } : { rotate: [-5, 5, -5] }}
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : { duration: 3.6, repeat: Infinity, ease: 'easeInOut' }
+            }
+          >
+            {/* Glass dome bell */}
+            <path d={`M ${w / 2 - 20} 54 C ${w / 2 - 22} 22, ${w / 2 + 22} 22, ${w / 2 + 20} 54 Z`} fill="#FAF6F0" fillOpacity={0.78} stroke={OUTLINE} strokeWidth="2.4" />
+            <circle cx={w / 2 - 6} cy="40" r="4" fill="#E89FA8" />
+            <circle cx={w / 2 + 7} cy="44" r="3" fill="#F2CC8F" />
+            {/* Hanging tanzaku paper strip */}
+            <line x1={w / 2} y1="54" x2={w / 2} y2="66" stroke={OUTLINE} strokeWidth="1.8" />
+            <rect x={w / 2 - 9} y="66" width="18" height="44" rx="2" fill="#F6D5DB" stroke={OUTLINE} strokeWidth="2" />
+            <line x1={w / 2} y1="75" x2={w / 2} y2="100" stroke="#6D5D53" strokeWidth="2" strokeDasharray="4 3" />
+          </motion.g>
+        </g>
+      );
+
+    case 'shoji_screen':
+      return (
+        <g>
+          <rect x="8" y="8" width={w - 16} height={h - 14} rx="6" fill="#C9A276" stroke={OUTLINE} strokeWidth="2.8" />
+          <rect x="18" y="18" width={w - 36} height={h - 34} rx="3" fill="#FAF2E4" />
+          {/* Traditional shoji kumiko lattice */}
+          <g stroke="#B88E62" strokeWidth="3">
+            {[0.25, 0.5, 0.75].map((t) => (
+              <line key={t} x1={18 + (w - 36) * t} y1="18" x2={18 + (w - 36) * t} y2={h - 16} />
+            ))}
+            {[0.2, 0.4, 0.6, 0.8].map((t) => (
+              <line key={t} x1="18" y1={18 + (h - 34) * t} x2={w - 18} y2={18 + (h - 34) * t} />
+            ))}
+          </g>
+          {/* Soft warm blossom shadow silhouetted behind screen */}
+          <circle cx={w * 0.42} cy={h * 0.45} r="28" fill="#EBB7C0" opacity={0.28} />
+          <circle cx={w * 0.62} cy={h * 0.35} r="22" fill="#F2CC8F" opacity={0.26} />
+        </g>
+      );
+
+    case 'sakura_bonsai':
+      return (
+        <g>
+          {/* Low wooden display stand */}
+          <rect x="18" y="102" width={w - 36} height="12" rx="3" fill="#8C6244" stroke={OUTLINE} strokeWidth="2.2" />
+          <rect x="26" y="114" width="10" height="16" rx="2" fill="#734E34" stroke={OUTLINE} strokeWidth="2" />
+          <rect x={w - 36} y="114" width="10" height="16" rx="2" fill="#734E34" stroke={OUTLINE} strokeWidth="2" />
+          {/* Shallow stoneware tray */}
+          <path d="M 24 84 L 88 84 L 82 102 L 30 102 Z" fill="#6D7A7D" stroke={OUTLINE} strokeWidth="2.2" strokeLinejoin="round" />
+          {/* Sculpted miniature trunk */}
+          <path d="M 56 84 Q 44 62 62 46 Q 74 38 66 28" stroke="#6E4E3D" strokeWidth="7" strokeLinecap="round" fill="none" />
+          {/* Blossom canopy puffs */}
+          <circle cx="42" cy="48" r="18" fill="#F3C2CC" stroke="#D28E9B" strokeWidth="2" />
+          <circle cx="64" cy="30" r="20" fill="#F8D8DF" stroke="#D28E9B" strokeWidth="2" />
+          <circle cx="80" cy="48" r="16" fill="#EEB4C0" stroke="#D28E9B" strokeWidth="2" />
+        </g>
+      );
+
+    case 'paper_lanterns':
+      return (
+        <g>
+          {[
+            { cx: 44, cy: 52, r: 24, fill: '#F6D3D8' },
+            { cx: 112, cy: 62, r: 22, fill: '#F6DCA8' },
+          ].map((l, idx) => (
+            <g key={idx}>
+              <line x1={l.cx} y1="0" x2={l.cx} y2={l.cy - l.r} stroke={OUTLINE} strokeWidth="2.2" />
+              {glowOn && (
+                <circle cx={l.cx} cy={l.cy} r={l.r + 22} fill="#F2CC8F" opacity={lampGlowOpacity * 0.42} />
+              )}
+              <ellipse cx={l.cx} cy={l.cy} rx={l.r} ry={l.r * 0.88} fill={l.fill} stroke={OUTLINE} strokeWidth="2.4" />
+              <line x1={l.cx - l.r + 4} y1={l.cy - 6} x2={l.cx + l.r - 4} y2={l.cy - 6} stroke="#C99E72" strokeWidth="1.4" opacity={0.6} />
+              <line x1={l.cx - l.r + 4} y1={l.cy + 6} x2={l.cx + l.r - 4} y2={l.cy + 6} stroke="#C99E72" strokeWidth="1.4" opacity={0.6} />
+              <rect x={l.cx - 8} y={l.cy - l.r - 3} width="16" height="6" rx="2" fill="#4A3B32" />
+              <rect x={l.cx - 8} y={l.cy + l.r - 4} width="16" height="6" rx="2" fill="#4A3B32" />
+            </g>
+          ))}
+        </g>
+      );
+
+    case 'chabudai_tea':
+      return (
+        <g>
+          {/* Low wooden chabudai table */}
+          <rect x="26" y="68" width="12" height="36" rx="4" fill="#8C5D3E" stroke={OUTLINE} strokeWidth="2.2" />
+          <rect x={w - 38} y="68" width="12" height="36" rx="4" fill="#8C5D3E" stroke={OUTLINE} strokeWidth="2.2" />
+          <rect x="12" y="54" width={w - 24} height="16" rx="7" fill="#B57B52" stroke={OUTLINE} strokeWidth="2.6" />
+          {/* Matcha bowl */}
+          <path d="M 38 36 L 68 36 Q 66 54 53 54 Q 40 54 38 36 Z" fill="#4F5E4D" stroke={OUTLINE} strokeWidth="2.2" />
+          <ellipse cx="53" cy="36" rx="13" ry="3.5" fill="#A3B18A" />
+          {/* Plate of pink sakura mochi */}
+          <ellipse cx="116" cy="50" rx="28" ry="6" fill="#FAF6F0" stroke={OUTLINE} strokeWidth="2" />
+          <circle cx="107" cy="44" r="7.5" fill="#F2B8C2" stroke={OUTLINE} strokeWidth="1.8" />
+          <circle cx="123" cy="45" r="7.5" fill="#F2B8C2" stroke={OUTLINE} strokeWidth="1.8" />
+          <GentleSteam x={53} y={29} ecoPaused={ecoPaused} />
+        </g>
+      );
+
+    case 'bamboo_basin':
+      return (
+        <g>
+          {/* Stone water trough */}
+          <ellipse cx={w * 0.54} cy="82" rx="68" ry="26" fill="#B7B3A8" stroke={OUTLINE} strokeWidth="2.6" />
+          <ellipse cx={w * 0.54} cy="80" rx="56" ry="18" fill="#82ADB4" stroke="#628C94" strokeWidth="2" />
+          {/* Soft floating blossom petals on water */}
+          <ellipse cx="86" cy="82" rx="5" ry="3" fill="#F4C7D0" />
+          <ellipse cx="126" cy="76" rx="4.5" ry="2.8" fill="#F4C7D0" />
+          {/* Bamboo shishi-odoshi fountain spout */}
+          <line x1="34" y1="96" x2="34" y2="34" stroke="#6F8C58" strokeWidth="10" strokeLinecap="round" />
+          <line x1="34" y1="96" x2="34" y2="34" stroke={OUTLINE} strokeWidth="2" strokeLinecap="round" opacity={0.45} />
+          <line x1="28" y1="42" x2="82" y2="54" stroke="#89A66E" strokeWidth="9" strokeLinecap="round" />
+          <line x1="28" y1="42" x2="82" y2="54" stroke={OUTLINE} strokeWidth="2" strokeLinecap="round" opacity={0.45} />
+          {/* Gentle trickling water droplet stream */}
+          <motion.line
+            x1="82"
+            y1="56"
+            x2="82"
+            y2="78"
+            stroke="#D6EFF4"
+            strokeWidth="3"
+            strokeDasharray="4 4"
+            strokeLinecap="round"
+            animate={ecoPaused ? { opacity: 0.7 } : { opacity: [0.4, 0.95, 0.4] }}
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : { duration: 1.5, repeat: Infinity, ease: 'easeInOut' }
+            }
+          />
+        </g>
+      );
+
     default:
       return (
         <rect
@@ -1111,7 +1670,7 @@ const FurnitureIllustration: React.FC<{
 };
 
 // ============================================================================
-// Room Architectural Backdrops (All 4 Rooms)
+// Room Architectural Backdrops (All 7 Rooms)
 // ============================================================================
 
 const RoomBackdrop: React.FC<{
@@ -1123,13 +1682,22 @@ const RoomBackdrop: React.FC<{
   const isGarden = room.id === 'garden';
   const isCafe = room.id === 'cafe_corner';
   const isLiving = room.id === 'living_room';
+  const isLibrary = room.id === 'library';
+  const isLoft = room.id === 'rooftop_loft';
+  const isSakura = room.id === 'sakura_courtyard';
 
   // Window geometry tailored per room
   const win = isGarden
     ? { x: 250, y: 42, w: 500, h: 268 }
-    : isCafe
-      ? { x: 325, y: 58, w: 350, h: 215 }
-      : { x: 365, y: 62, w: 270, h: 204 };
+    : isLoft
+      ? { x: 245, y: 36, w: 510, h: 248 }
+      : isSakura
+        ? { x: 255, y: 40, w: 480, h: 278 }
+        : isLibrary
+          ? { x: 355, y: 44, w: 290, h: 248 }
+          : isCafe
+            ? { x: 325, y: 58, w: 350, h: 215 }
+            : { x: 365, y: 62, w: 270, h: 204 };
 
   return (
     <g>
@@ -1145,21 +1713,44 @@ const RoomBackdrop: React.FC<{
         </g>
       )}
 
-      {/* Wainscoting / Lower Wall Trim */}
-      {isCafe ? (
+      {/* Slanted Attic Roof Beams for Rainy Rooftop Loft */}
+      {isLoft && (
         <g>
-          <rect x="0" y="294" width="1000" height="86" fill="#7D5C47" />
-          <line x1="0" y1="294" x2="1000" y2="294" stroke="#5A4031" strokeWidth="5" />
+          <polygon points="0,0 190,0 0,140" fill="#BFA88F" opacity={0.55} />
+          <polygon points="1000,0 810,0 1000,140" fill="#BFA88F" opacity={0.55} />
+          <line x1="0" y1="140" x2="195" y2="0" stroke="#8C735B" strokeWidth="10" />
+          <line x1="1000" y1="140" x2="805" y2="0" stroke="#8C735B" strokeWidth="10" />
+        </g>
+      )}
+
+      {/* Timber Eaves Beam for Sakura Courtyard */}
+      {isSakura && (
+        <g>
+          <rect x="0" y="0" width="1000" height="26" fill="#9E7452" />
+          <line x1="0" y1="26" x2="1000" y2="26" stroke="#6E4E37" strokeWidth="4" />
+        </g>
+      )}
+
+      {/* Wainscoting / Lower Wall Trim */}
+      {isCafe || isLibrary ? (
+        <g>
+          <rect x="0" y="294" width="1000" height="86" fill={isLibrary ? '#6E4C36' : '#7D5C47'} />
+          <line x1="0" y1="294" x2="1000" y2="294" stroke="#523828" strokeWidth="5" />
         </g>
       ) : isGarden ? (
         <g>
           <rect x="0" y="314" width="1000" height="68" fill="#E3DACB" />
           <line x1="0" y1="314" x2="1000" y2="314" stroke="#C5B9A5" strokeWidth="4" />
         </g>
+      ) : isSakura ? (
+        <g>
+          <rect x="0" y="328" width="1000" height="52" fill="#D4B590" />
+          <line x1="0" y1="328" x2="1000" y2="328" stroke="#A6825B" strokeWidth="4" />
+        </g>
       ) : (
         <g>
-          <rect x="0" y="324" width="1000" height="56" fill="#EFE4D2" />
-          <line x1="0" y1="324" x2="1000" y2="324" stroke="#D9C5A7" strokeWidth="4" />
+          <rect x="0" y="324" width="1000" height="56" fill={isLoft ? '#D8D1C7' : '#EFE4D2'} />
+          <line x1="0" y1="324" x2="1000" y2="324" stroke={isLoft ? '#B5ACA0' : '#D9C5A7'} strokeWidth="4" />
         </g>
       )}
 
@@ -1167,12 +1758,12 @@ const RoomBackdrop: React.FC<{
       <g>
         <defs>
           <clipPath id={`${skyGradId}-win`}>
-            {isLiving ? (
+            {isLiving || isLibrary ? (
               <path
                 d={`M ${win.x} ${win.y + win.h} L ${win.x} ${win.y + 72} Q ${win.x + win.w / 2} ${win.y - 24} ${win.x + win.w} ${win.y + 72} L ${win.x + win.w} ${win.y + win.h} Z`}
               />
             ) : (
-              <rect x={win.x} y={win.y} width={win.w} height={win.h} rx={isGarden ? 28 : 10} />
+              <rect x={win.x} y={win.y} width={win.w} height={win.h} rx={isGarden ? 28 : isSakura ? 4 : 10} />
             )}
           </clipPath>
         </defs>
@@ -1230,7 +1821,7 @@ const RoomBackdrop: React.FC<{
           {!circadian.showMoon && (
             <motion.g
               fill="#FAF6F0"
-              opacity={0.72}
+              opacity={isLoft ? 0.55 : 0.72}
               animate={ecoPaused ? { x: 0 } : { x: [0, 14, 0] }}
               transition={
                 ecoPaused
@@ -1244,15 +1835,43 @@ const RoomBackdrop: React.FC<{
             </motion.g>
           )}
 
-          {/* Soft distant rolling hills */}
-          <path
-            d={`M ${win.x - 10} ${win.y + win.h} Q ${win.x + win.w * 0.32} ${win.y + win.h - 72} ${win.x + win.w * 0.65} ${win.y + win.h - 32} T ${win.x + win.w + 20} ${win.y + win.h - 46} L ${win.x + win.w + 20} ${win.y + win.h + 10} L ${win.x - 10} ${win.y + win.h + 10} Z`}
-            fill={circadian.hillFar}
-          />
-          <path
-            d={`M ${win.x - 10} ${win.y + win.h} Q ${win.x + win.w * 0.25} ${win.y + win.h - 30} ${win.x + win.w * 0.58} ${win.y + win.h - 52} T ${win.x + win.w + 20} ${win.y + win.h - 22} L ${win.x + win.w + 20} ${win.y + win.h + 10} L ${win.x - 10} ${win.y + win.h + 10} Z`}
-            fill={circadian.hillNear}
-          />
+          {/* Soft distant rolling hills (or rooftop skyline for Loft / pastel blossom hills for Sakura) */}
+          {isLoft ? (
+            <g fill={circadian.hillFar} opacity={0.85}>
+              <rect x={win.x + 18} y={win.y + win.h - 68} width="46" height="72" />
+              <rect x={win.x + 74} y={win.y + win.h - 94} width="54" height="98" />
+              <rect x={win.x + 142} y={win.y + win.h - 56} width="64" height="60" />
+              <rect x={win.x + 220} y={win.y + win.h - 82} width="52" height="86" />
+              <rect x={win.x + 292} y={win.y + win.h - 102} width="60" height="106" />
+              <rect x={win.x + 368} y={win.y + win.h - 64} width="58" height="68" />
+              <rect x={win.x + 436} y={win.y + win.h - 88} width="64" height="92" />
+              {/* Warm distant rooftop lights */}
+              <g fill="#F2CC8F" opacity={0.7}>
+                <rect x={win.x + 86} y={win.y + win.h - 78} width="7" height="9" />
+                <rect x={win.x + 102} y={win.y + win.h - 64} width="7" height="9" />
+                <rect x={win.x + 308} y={win.y + win.h - 84} width="8" height="10" />
+                <rect x={win.x + 326} y={win.y + win.h - 68} width="8" height="10" />
+                <rect x={win.x + 454} y={win.y + win.h - 70} width="7" height="9" />
+              </g>
+            </g>
+          ) : (
+            <>
+              <path
+                d={`M ${win.x - 10} ${win.y + win.h} Q ${win.x + win.w * 0.32} ${win.y + win.h - 72} ${win.x + win.w * 0.65} ${win.y + win.h - 32} T ${win.x + win.w + 20} ${win.y + win.h - 46} L ${win.x + win.w + 20} ${win.y + win.h + 10} L ${win.x - 10} ${win.y + win.h + 10} Z`}
+                fill={isSakura && !circadian.showMoon ? '#D7B9BE' : circadian.hillFar}
+              />
+              <path
+                d={`M ${win.x - 10} ${win.y + win.h} Q ${win.x + win.w * 0.25} ${win.y + win.h - 30} ${win.x + win.w * 0.58} ${win.y + win.h - 52} T ${win.x + win.w + 20} ${win.y + win.h - 22} L ${win.x + win.w + 20} ${win.y + win.h + 10} L ${win.x - 10} ${win.y + win.h + 10} Z`}
+                fill={isSakura && !circadian.showMoon ? '#A6B693' : circadian.hillNear}
+              />
+              {isSakura && (
+                <g opacity={circadian.showMoon ? 0.5 : 0.85}>
+                  <circle cx={win.x + 76} cy={win.y + win.h - 52} r="36" fill="#F2C6CE" />
+                  <circle cx={win.x + win.w - 72} cy={win.y + win.h - 56} r="42" fill="#F6D5DB" />
+                </g>
+              )}
+            </>
+          )}
 
           {/* Café exterior striped awning peek */}
           {isCafe && (
@@ -1270,23 +1889,40 @@ const RoomBackdrop: React.FC<{
         </g>
 
         {/* Window Frame & Mullions */}
-        {isLiving ? (
-          <g fill="none" stroke="#C9A276" strokeWidth="9">
+        {isLiving || isLibrary ? (
+          <g fill="none" stroke={isLibrary ? '#7D563B' : '#C9A276'} strokeWidth="9">
             <path d={`M ${win.x} ${win.y + win.h} L ${win.x} ${win.y + 72} Q ${win.x + win.w / 2} ${win.y - 24} ${win.x + win.w} ${win.y + 72} L ${win.x + win.w} ${win.y + win.h} Z`} />
             <line x1={win.x + win.w / 2} y1={win.y + 22} x2={win.x + win.w / 2} y2={win.y + win.h} strokeWidth="5" />
             <line x1={win.x} y1={win.y + 115} x2={win.x + win.w} y2={win.y + 115} strokeWidth="5" />
+            {isLibrary && (
+              <line x1={win.x} y1={win.y + 180} x2={win.x + win.w} y2={win.y + 180} strokeWidth="4" />
+            )}
           </g>
         ) : (
-          <g fill="none" stroke={isGarden ? '#8C9E76' : '#C9A276'} strokeWidth="9">
-            <rect x={win.x} y={win.y} width={win.w} height={win.h} rx={isGarden ? 28 : 10} />
+          <g
+            fill="none"
+            stroke={
+              isGarden
+                ? '#8C9E76'
+                : isLoft
+                  ? '#5E6670'
+                  : isSakura
+                    ? '#8C6244'
+                    : '#C9A276'
+            }
+            strokeWidth="9"
+          >
+            <rect x={win.x} y={win.y} width={win.w} height={win.h} rx={isGarden ? 28 : isSakura ? 4 : 10} />
             <line x1={win.x + win.w / 2} y1={win.y} x2={win.x + win.w / 2} y2={win.y + win.h} strokeWidth="5" />
-            {isGarden && (
+            {(isGarden || isLoft) && (
               <>
-                <line x1={win.x + win.w * 0.25} y1={win.y + 8} x2={win.x + win.w * 0.25} y2={win.y + win.h} strokeWidth="4" />
-                <line x1={win.x + win.w * 0.75} y1={win.y + 8} x2={win.x + win.w * 0.75} y2={win.y + win.h} strokeWidth="4" />
+                <line x1={win.x + win.w * 0.25} y1={win.y + 4} x2={win.x + win.w * 0.25} y2={win.y + win.h} strokeWidth="4" />
+                <line x1={win.x + win.w * 0.75} y1={win.y + 4} x2={win.x + win.w * 0.75} y2={win.y + win.h} strokeWidth="4" />
               </>
             )}
-            <line x1={win.x} y1={win.y + win.h * 0.56} x2={win.x + win.w} y2={win.y + win.h * 0.56} strokeWidth="5" />
+            {!isSakura && (
+              <line x1={win.x} y1={win.y + win.h * 0.56} x2={win.x + win.w} y2={win.y + win.h * 0.56} strokeWidth="5" />
+            )}
           </g>
         )}
 
@@ -1297,24 +1933,32 @@ const RoomBackdrop: React.FC<{
           width={win.w + 28}
           height="14"
           rx="5"
-          fill={isGarden ? '#B7C2A6' : '#DFBE95'}
+          fill={
+            isGarden
+              ? '#B7C2A6'
+              : isLoft
+                ? '#8F96A0'
+                : isLibrary
+                  ? '#8C6244'
+                  : '#DFBE95'
+          }
           stroke={OUTLINE}
           strokeWidth="2.4"
         />
 
-        {/* Soft Linen Curtains for Office & Living Room */}
-        {(room.id === 'office' || isLiving) && (
+        {/* Soft Linen Curtains for Office, Living Room, & Library */}
+        {(room.id === 'office' || isLiving || isLibrary) && (
           <g>
             <path
               d={`M ${win.x - 14} ${win.y - 6} L ${win.x + 28} ${win.y - 6} Q ${win.x + 12} ${win.y + 92} ${win.x + 22} ${win.y + win.h + 14} L ${win.x - 14} ${win.y + win.h + 14} Z`}
-              fill={isLiving ? '#E09781' : '#DCE2D0'}
+              fill={isLibrary ? '#6E8570' : isLiving ? '#E09781' : '#DCE2D0'}
               stroke={OUTLINE}
               strokeWidth="2.2"
               opacity={0.92}
             />
             <path
               d={`M ${win.x + win.w + 14} ${win.y - 6} L ${win.x + win.w - 28} ${win.y - 6} Q ${win.x + win.w - 12} ${win.y + 92} ${win.x + win.w - 22} ${win.y + win.h + 14} L ${win.x + win.w + 14} ${win.y + win.h + 14} Z`}
-              fill={isLiving ? '#E09781' : '#DCE2D0'}
+              fill={isLibrary ? '#6E8570' : isLiving ? '#E09781' : '#DCE2D0'}
               stroke={OUTLINE}
               strokeWidth="2.2"
               opacity={0.92}
@@ -1397,6 +2041,289 @@ const RoomBackdrop: React.FC<{
 };
 
 // ============================================================================
+// Animated Vector Weather & Ambient Background Layer (Eco-Idle Safe)
+// ============================================================================
+
+type ResolvedWeather = Exclude<WeatherEffect, 'auto'>;
+
+function resolveWeatherEffect(
+  weatherEffect: WeatherEffect | undefined,
+  roomId: string,
+  period: CircadianPeriod
+): ResolvedWeather {
+  if (weatherEffect && weatherEffect !== 'auto') {
+    return weatherEffect;
+  }
+  if (roomId === 'rooftop_loft') return 'rain';
+  if (roomId === 'sakura_courtyard') return 'sakura';
+  if (roomId === 'garden' && (period === 'night' || period === 'golden')) {
+    return 'fireflies';
+  }
+  return 'clear';
+}
+
+const RAIN_DROPS = [
+  { x: 220, y: 40, len: 28, dur: 1.05, delay: 0 },
+  { x: 290, y: 20, len: 32, dur: 0.95, delay: 0.3 },
+  { x: 350, y: 50, len: 24, dur: 1.15, delay: 0.55 },
+  { x: 410, y: 15, len: 30, dur: 1.0, delay: 0.15 },
+  { x: 470, y: 45, len: 26, dur: 1.1, delay: 0.7 },
+  { x: 530, y: 25, len: 34, dur: 0.92, delay: 0.4 },
+  { x: 590, y: 38, len: 28, dur: 1.08, delay: 0.85 },
+  { x: 650, y: 18, len: 30, dur: 0.98, delay: 0.2 },
+  { x: 710, y: 46, len: 25, dur: 1.12, delay: 0.6 },
+  { x: 770, y: 30, len: 32, dur: 1.02, delay: 0.95 },
+  { x: 320, y: 80, len: 22, dur: 1.2, delay: 0.45 },
+  { x: 500, y: 70, len: 26, dur: 1.05, delay: 0.8 },
+  { x: 680, y: 65, len: 24, dur: 1.15, delay: 0.1 },
+];
+
+const SNOW_FLAKES = [
+  { x: 180, r: 3.2, dur: 7.5, delay: 0, drift: 26 },
+  { x: 260, r: 2.4, dur: 9.0, delay: 1.2, drift: -20 },
+  { x: 340, r: 3.8, dur: 6.8, delay: 0.5, drift: 30 },
+  { x: 420, r: 2.6, dur: 8.4, delay: 2.1, drift: -24 },
+  { x: 500, r: 3.4, dur: 7.2, delay: 0.8, drift: 22 },
+  { x: 580, r: 2.2, dur: 9.5, delay: 1.7, drift: -18 },
+  { x: 660, r: 3.6, dur: 7.0, delay: 2.8, drift: 28 },
+  { x: 740, r: 2.8, dur: 8.2, delay: 0.3, drift: -22 },
+  { x: 820, r: 3.0, dur: 7.8, delay: 1.9, drift: 20 },
+  { x: 460, r: 2.0, dur: 10.2, delay: 3.2, drift: -15 },
+];
+
+const SAKURA_PETALS = [
+  { x: 160, dur: 7.4, delay: 0, drift: 78, size: 1.0 },
+  { x: 270, dur: 8.6, delay: 1.4, drift: 92, size: 0.85 },
+  { x: 380, dur: 6.9, delay: 0.6, drift: 70, size: 1.1 },
+  { x: 490, dur: 8.1, delay: 2.2, drift: 88, size: 0.9 },
+  { x: 600, dur: 7.2, delay: 1.0, drift: 82, size: 1.05 },
+  { x: 710, dur: 9.0, delay: 2.9, drift: 74, size: 0.8 },
+  { x: 810, dur: 7.8, delay: 0.3, drift: 66, size: 0.95 },
+  { x: 320, dur: 8.4, delay: 3.5, drift: 84, size: 0.85 },
+  { x: 550, dur: 7.6, delay: 4.1, drift: 76, size: 1.0 },
+];
+
+const FIREFLIES = [
+  { cx: 190, cy: 270, r: 3.2, dur: 5.2, delay: 0 },
+  { cx: 295, cy: 190, r: 2.6, dur: 6.1, delay: 0.9 },
+  { cx: 385, cy: 310, r: 3.0, dur: 4.8, delay: 1.7 },
+  { cx: 615, cy: 220, r: 3.4, dur: 5.6, delay: 0.5 },
+  { cx: 720, cy: 295, r: 2.8, dur: 6.4, delay: 2.2 },
+  { cx: 810, cy: 210, r: 3.1, dur: 5.0, delay: 1.2 },
+  { cx: 470, cy: 165, r: 2.4, dur: 5.8, delay: 2.6 },
+  { cx: 250, cy: 360, r: 2.7, dur: 6.0, delay: 1.5 },
+];
+
+const WeatherOverlay: React.FC<{
+  weather: ResolvedWeather;
+  showMoon: boolean;
+  ecoPaused: boolean;
+}> = ({ weather, showMoon, ecoPaused }) => {
+  if (weather === 'rain') {
+    return (
+      <g className="pointer-events-none">
+        {/* Soft misty cool rain veil */}
+        <rect x="0" y="0" width="1000" height="560" fill="#5D748B" opacity={0.07} />
+        {RAIN_DROPS.map((d, idx) => (
+          <motion.line
+            key={idx}
+            x1={d.x}
+            y1={d.y}
+            x2={d.x - 10}
+            y2={d.y + d.len}
+            stroke="#DCE9F5"
+            strokeWidth="2"
+            strokeLinecap="round"
+            animate={
+              ecoPaused
+                ? { opacity: 0.35, y: 0, x: 0 }
+                : {
+                    y: [-30, 260],
+                    x: [0, -52],
+                    opacity: [0, 0.62, 0.52, 0],
+                  }
+            }
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : {
+                    duration: d.dur,
+                    delay: d.delay,
+                    repeat: Infinity,
+                    ease: 'linear',
+                  }
+            }
+          />
+        ))}
+        {/* Tiny water ripples near sill/floor */}
+        {!ecoPaused &&
+          [340, 510, 660].map((rx, i) => (
+            <motion.ellipse
+              key={rx}
+              cx={rx}
+              cy={286}
+              rx="10"
+              ry="2.5"
+              fill="none"
+              stroke="#E6F1FA"
+              strokeWidth="1.4"
+              animate={{ scale: [0.4, 1.35], opacity: [0.55, 0] }}
+              style={{ originX: `${rx}px`, originY: '286px' }}
+              transition={{
+                duration: 1.5,
+                delay: i * 0.5,
+                repeat: Infinity,
+                ease: 'easeOut',
+              }}
+            />
+          ))}
+      </g>
+    );
+  }
+
+  if (weather === 'snow') {
+    return (
+      <g className="pointer-events-none">
+        <rect x="0" y="0" width="1000" height="560" fill="#DCE8F2" opacity={0.05} />
+        {SNOW_FLAKES.map((f, idx) => (
+          <motion.circle
+            key={idx}
+            cx={f.x}
+            cy={-10}
+            r={f.r}
+            fill="#FFFFFF"
+            animate={
+              ecoPaused
+                ? { cy: 140 + (idx % 4) * 55, opacity: 0.55 }
+                : {
+                    cy: [-12, 490],
+                    cx: [f.x, f.x + f.drift, f.x - f.drift * 0.5],
+                    opacity: [0, 0.85, 0.75, 0],
+                  }
+            }
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : {
+                    duration: f.dur,
+                    delay: f.delay,
+                    repeat: Infinity,
+                    ease: 'linear',
+                  }
+            }
+          />
+        ))}
+      </g>
+    );
+  }
+
+  if (weather === 'sakura') {
+    return (
+      <g className="pointer-events-none">
+        {SAKURA_PETALS.map((p, idx) => (
+          <motion.g
+            key={idx}
+            animate={
+              ecoPaused
+                ? { x: p.x, y: 120 + (idx % 4) * 70, rotate: 24, opacity: 0.7 }
+                : {
+                    x: [p.x, p.x + p.drift * 0.55, p.x + p.drift],
+                    y: [-16, 260, 520],
+                    rotate: [0, 140, 290],
+                    opacity: [0, 0.9, 0.85, 0],
+                  }
+            }
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : {
+                    duration: p.dur,
+                    delay: p.delay,
+                    repeat: Infinity,
+                    ease: 'linear',
+                  }
+            }
+          >
+            <path
+              d="M 0 -5 C 4 -5, 6 0, 0 6 C -6 0, -4 -5, 0 -5 Z"
+              transform={`scale(${p.size * 1.35})`}
+              fill={idx % 2 === 0 ? '#F4C2CC' : '#F8DCE2'}
+              stroke="#DE9AA8"
+              strokeWidth="0.9"
+            />
+          </motion.g>
+        ))}
+      </g>
+    );
+  }
+
+  if (weather === 'fireflies') {
+    return (
+      <g className="pointer-events-none">
+        {FIREFLIES.map((ff, idx) => (
+          <motion.g
+            key={idx}
+            animate={
+              ecoPaused
+                ? { opacity: 0.55, x: 0, y: 0 }
+                : {
+                    x: [0, idx % 2 === 0 ? 18 : -16, 6, 0],
+                    y: [0, -18, 10, 0],
+                    opacity: [0.18, 0.92, 0.35, 0.18],
+                  }
+            }
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : {
+                    duration: ff.dur,
+                    delay: ff.delay,
+                    repeat: Infinity,
+                    ease: 'easeInOut',
+                  }
+            }
+          >
+            <circle cx={ff.cx} cy={ff.cy} r={ff.r * 3.2} fill="#F7D98B" opacity={0.28} />
+            <circle cx={ff.cx} cy={ff.cy} r={ff.r} fill="#FFF4C2" />
+          </motion.g>
+        ))}
+      </g>
+    );
+  }
+
+  // 'clear': soft sunlit dust motes during daytime
+  if (ecoPaused || showMoon) return null;
+  return (
+    <g fill="#FFF9E6" opacity={0.45} className="pointer-events-none">
+      {[
+        { cx: 420, cy: 230, r: 2.4, d: 0 },
+        { cx: 485, cy: 280, r: 2.0, d: 1.2 },
+        { cx: 560, cy: 245, r: 2.6, d: 2.1 },
+        { cx: 520, cy: 330, r: 1.9, d: 0.7 },
+      ].map((m, i) => (
+        <motion.circle
+          key={i}
+          cx={m.cx}
+          cy={m.cy}
+          r={m.r}
+          animate={{
+            y: [0, -14, 0],
+            x: [0, 6, 0],
+            opacity: [0.15, 0.55, 0.15],
+          }}
+          transition={{
+            duration: 6 + i * 1.1,
+            delay: m.d,
+            repeat: Infinity,
+            ease: 'easeInOut',
+          }}
+        />
+      ))}
+    </g>
+  );
+};
+
+// ============================================================================
 // Main RoomCanvas Component
 // ============================================================================
 
@@ -1415,6 +2342,10 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
   isBreakBreathing = false,
   ecoPaused = false,
   circadianOverride = 'auto',
+  weatherEffect = 'auto',
+  vfxQuality = 'standard',
+  systemIsDark = false,
+  systemSyncBackground = true,
   circadianHourOverride,
   className = '',
 }) => {
@@ -1423,13 +2354,19 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
   const nightGlowId = `night-glow-${uid}`;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const pointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [webglAvailable, setWebglAvailable] = useState(true);
   const isDocHidden = useDocumentHidden();
   const paused = ecoPaused || isDocHidden;
 
   const effectiveHourOverride =
     circadianOverride && circadianOverride !== 'auto'
       ? CIRCADIAN_OVERRIDE_HOUR[circadianOverride]
-      : circadianHourOverride;
+      : typeof circadianHourOverride === 'number'
+        ? circadianHourOverride
+        : systemSyncBackground && systemIsDark
+          ? CIRCADIAN_OVERRIDE_HOUR.night
+          : undefined;
   const currentHour = useCurrentHour(effectiveHourOverride);
   const circadian = useMemo(
     () => resolveCircadianTheme(currentHour),
@@ -1441,21 +2378,30 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
     [roomId]
   );
 
-  // Subtle Mouse Parallax via Framer Motion springs (zero React re-renders)
+  const activeWeather = useMemo(
+    () => resolveWeatherEffect(weatherEffect, room.id, circadian.period),
+    [weatherEffect, room.id, circadian.period]
+  );
+
+  // Subtle Multi-Plane HD-2D Mouse Parallax via Framer Motion springs (zero React re-renders)
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const smoothX = useSpring(rawX, { stiffness: 65, damping: 18, mass: 0.8 });
   const smoothY = useSpring(rawY, { stiffness: 65, damping: 18, mass: 0.8 });
 
-  const roomLayerX = useTransform(smoothX, [-1, 1], [-5, 5]);
-  const roomLayerY = useTransform(smoothY, [-1, 1], [-2.5, 2.5]);
+  const behindLayerX = useTransform(smoothX, [-1, 1], [-3.5, 3.5]);
+  const behindLayerY = useTransform(smoothY, [-1, 1], [-1.5, 1.5]);
   const beanLayerX = useTransform(smoothX, [-1, 1], [6, -6]);
-  const beanLayerY = useTransform(smoothY, [-1, 1], [3, -3]);
+  const beanLayerY = useTransform(smoothY, [-1, 1], [2.5, -2.5]);
+  const frontLayerX = useTransform(smoothX, [-1, 1], [10, -10]);
+  const frontLayerY = useTransform(smoothY, [-1, 1], [4, -4]);
 
   useEffect(() => {
     if (paused) {
       rawX.set(0);
       rawY.set(0);
+      pointerRef.current.x = 0;
+      pointerRef.current.y = 0;
     }
   }, [paused, rawX, rawY]);
 
@@ -1465,13 +2411,19 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
     if (rect.width <= 0 || rect.height <= 0) return;
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-    rawX.set(Math.max(-1, Math.min(1, nx)));
-    rawY.set(Math.max(-1, Math.min(1, ny)));
+    const clampedX = Math.max(-1, Math.min(1, nx));
+    const clampedY = Math.max(-1, Math.min(1, ny));
+    rawX.set(clampedX);
+    rawY.set(clampedY);
+    pointerRef.current.x = clampedX;
+    pointerRef.current.y = clampedY;
   };
 
   const handlePointerLeave = () => {
     rawX.set(0);
     rawY.set(0);
+    pointerRef.current.x = 0;
+    pointerRef.current.y = 0;
   };
 
   // Map slotId -> FurnitureDef for the active room
@@ -1496,21 +2448,73 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
     };
   }, [room.slots]);
 
+  // Environmental lighting CSS filter harmonizing 2D decor & Bean with the 3D scene
+  const decorLightingFilter = useMemo(() => {
+    if (!webglAvailable) return undefined;
+    switch (circadian.period) {
+      case 'night':
+        return 'brightness(0.86) contrast(1.04) saturate(0.95)';
+      case 'golden':
+        return 'brightness(0.98) sepia(0.09) saturate(1.06)';
+      case 'dawn':
+        return 'brightness(0.96) sepia(0.05)';
+      default:
+        return 'brightness(1.0) saturate(1.02)';
+    }
+  }, [webglAvailable, circadian.period]);
+
   const renderSlotGroup = (slot: RoomSlotDef) => {
     const placedFurniture = placedBySlot.get(slot.slotId);
     if (!placedFurniture) return null;
+
+    // Gentle 1-point perspective skew on tall side-wall items so 2D sprites harmonize with converging 3D walls
+    const isFloorPad =
+      slot.category === 'rug' ||
+      slot.category === 'floor' ||
+      slot.category === 'water';
+    const isWallDecor =
+      slot.category === 'wall' || slot.category === 'lighting';
+    const isLeftSide =
+      webglAvailable &&
+      !isFloorPad &&
+      slot.x < 120 &&
+      slot.height >= 145;
+    const isRightSide =
+      webglAvailable &&
+      !isFloorPad &&
+      slot.x + slot.width > 860 &&
+      slot.height >= 145;
+
+    const perspectiveTransform = isLeftSide
+      ? 'skewY(2.2) scale(0.97, 1)'
+      : isRightSide
+        ? 'skewY(-2.2) scale(0.97, 1)'
+        : undefined;
 
     return (
       <g
         key={slot.slotId}
         transform={`translate(${slot.x}, ${slot.y})`}
       >
-        <FurnitureIllustration
-          furniture={placedFurniture}
-          slot={slot}
-          lampGlowOpacity={circadian.lampGlowOpacity}
-          ecoPaused={paused}
-        />
+        {/* Grounded contact shadow anchoring 2D decor onto the 3D floor plane */}
+        {webglAvailable && !isWallDecor && (
+          <ellipse
+            cx={slot.width / 2}
+            cy={isFloorPad ? slot.height * 0.59 : slot.height - 6}
+            rx={slot.width * (isFloorPad ? 0.49 : 0.43)}
+            ry={isFloorPad ? slot.height * 0.41 : 10}
+            fill="#140E0C"
+            opacity={isFloorPad ? 0.22 : 0.3}
+          />
+        )}
+        <g transform={perspectiveTransform}>
+          <FurnitureIllustration
+            furniture={placedFurniture}
+            slot={slot}
+            lampGlowOpacity={circadian.lampGlowOpacity}
+            ecoPaused={paused}
+          />
+        </g>
       </g>
     );
   };
@@ -1523,20 +2527,35 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
       className={`relative h-full w-full overflow-hidden select-none ${className}`}
       style={{ backgroundColor: room.themeColors.wall }}
     >
+      {/* Layer 0: Real-Time 3D Deep Perspective Architectural Stage + Per-Room Signature VFX */}
+      {webglAvailable && (
+        <Room3DBackdrop
+          roomId={room.id}
+          circadianPeriod={circadian.period}
+          weatherEffect={activeWeather}
+          vfxQuality={vfxQuality}
+          ecoPaused={paused}
+          pointerRef={pointerRef}
+          onWebGLUnavailable={() => setWebglAvailable(false)}
+          className="absolute inset-0 z-0"
+        />
+      )}
+
       {/* Soft Fascination 4-4-6 Breathing Overlay during BREAK */}
       {isBreakBreathing && <BreakBreathingOverlay ecoPaused={paused} />}
 
-      {/* Full-bleed Cover-Scaled Room Diorama Stage (100% edge-to-edge, pixel-aligned) */}
-      <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
-        <motion.div
-          className="relative aspect-[1000/560] min-h-full min-w-full shrink-0 scale-[1.015]"
-          style={paused ? undefined : { x: roomLayerX, y: roomLayerY }}
-        >
-          {/* Layer 1: Room Backdrop + Behind-Bean Furniture SVG */}
-          <svg
+      {/* HD-2D Projected Foreground Stage (2D Furniture Slots + Grounded Shadow + Bean) */}
+      <div
+        className="relative z-10 flex h-full w-full items-center justify-center overflow-hidden"
+        style={{ filter: decorLightingFilter }}
+      >
+        <div className="relative aspect-[1000/560] min-h-full min-w-full shrink-0 scale-[1.015]">
+          {/* Layer 1: Background/Midground Furniture SVG (or full 2D fallback if WebGL is unavailable) */}
+          <motion.svg
             viewBox="0 0 1000 560"
             preserveAspectRatio="xMidYMid meet"
-            className="absolute inset-0 h-full w-full"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            style={paused ? undefined : { x: behindLayerX, y: behindLayerY }}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
@@ -1550,12 +2569,43 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
               </radialGradient>
             </defs>
 
-            <RoomBackdrop
-              room={room}
-              circadian={circadian}
-              skyGradId={skyGradId}
-              ecoPaused={paused}
-            />
+            {!webglAvailable ? (
+              <RoomBackdrop
+                room={room}
+                circadian={circadian}
+                skyGradId={skyGradId}
+                ecoPaused={paused}
+              />
+            ) : (
+              /* Grounded Cushion + Contact Shadow beneath Bean on 3D floor */
+              <g>
+                <ellipse
+                  cx="500"
+                  cy="486"
+                  rx="94"
+                  ry="24"
+                  fill="#120C0A"
+                  opacity={0.34}
+                />
+                <ellipse
+                  cx="500"
+                  cy="474"
+                  rx="76"
+                  ry="21"
+                  fill={room.themeColors.accent}
+                  stroke={OUTLINE}
+                  strokeWidth="2.6"
+                />
+                <ellipse
+                  cx="500"
+                  cy="470"
+                  rx="58"
+                  ry="13"
+                  fill="#FAF6F0"
+                  opacity={0.36}
+                />
+              </g>
+            )}
 
             {/* Behind-Bean Furniture (rugs, shelves, fireplace, desk, sofa, lights) */}
             <g>{behindSlots.map(renderSlotGroup)}</g>
@@ -1568,15 +2618,20 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
                 rx="185"
                 ry="120"
                 fill={`url(#${nightGlowId})`}
-                opacity={circadian.lampGlowOpacity}
+                opacity={circadian.lampGlowOpacity * (webglAvailable ? 0.65 : 1)}
               />
             )}
-          </svg>
+          </motion.svg>
 
-          {/* Layer 2: Foreground Bean Companion with gentle depth parallax */}
+          {/* Layer 2: Foreground Bean Companion with HD-2D depth parallax */}
           <motion.div
             className="pointer-events-none absolute left-1/2 top-[44%] z-10 w-[23%] -translate-x-1/2"
-            style={paused ? undefined : { x: beanLayerX, y: beanLayerY }}
+            style={{
+              ...(paused ? {} : { x: beanLayerX, y: beanLayerY }),
+              filter: webglAvailable
+                ? 'drop-shadow(0px 10px 14px rgba(14, 10, 8, 0.35))'
+                : undefined,
+            }}
           >
             <BeanActor
               state={beanState}
@@ -1590,53 +2645,37 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
             />
           </motion.div>
 
-          {/* Layer 3: Foreground Furniture (side stools, cat bed, coffee table, vinyl, basin) + Circadian Glaze + Decorate Hitboxes */}
-          <svg
+          {/* Layer 3: Foreground Furniture (side stools, cat bed, coffee table, vinyl, basin) + Decorate Hitboxes */}
+          <motion.svg
             viewBox="0 0 1000 560"
             preserveAspectRatio="xMidYMid meet"
             className={`absolute inset-0 z-20 h-full w-full ${decorateMode ? 'pointer-events-auto' : 'pointer-events-none'}`}
+            style={paused ? undefined : { x: frontLayerX, y: frontLayerY }}
             xmlns="http://www.w3.org/2000/svg"
           >
             <g>{frontSlots.map(renderSlotGroup)}</g>
 
-            {/* Floating sunlit dust motes during day (paused in Eco Idle Mode) */}
-            {!paused && !circadian.showMoon && (
-              <g fill="#FFF9E6" opacity={0.45}>
-                {[
-                  { cx: 420, cy: 230, r: 2.4, d: 0 },
-                  { cx: 485, cy: 280, r: 2.0, d: 1.2 },
-                  { cx: 560, cy: 245, r: 2.6, d: 2.1 },
-                  { cx: 520, cy: 330, r: 1.9, d: 0.7 },
-                ].map((m, i) => (
-                  <motion.circle
-                    key={i}
-                    cx={m.cx}
-                    cy={m.cy}
-                    r={m.r}
-                    animate={{
-                      y: [0, -14, 0],
-                      x: [0, 6, 0],
-                      opacity: [0.15, 0.55, 0.15],
-                    }}
-                    transition={{
-                      duration: 6 + i * 1.1,
-                      delay: m.d,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                    }}
-                  />
-                ))}
-              </g>
+            {/* Fallback Vector Weather Overlay ONLY if WebGL is unavailable */}
+            {!webglAvailable && (
+              <WeatherOverlay
+                weather={activeWeather}
+                showMoon={circadian.showMoon}
+                ecoPaused={paused}
+              />
             )}
 
-            {/* Smooth Circadian Atmospheric Tint Overlay */}
+            {/* Smooth Circadian Atmospheric Glaze */}
             <rect
               x="0"
               y="0"
               width="1000"
               height="560"
               fill={circadian.ambientOverlay}
-              opacity={circadian.ambientOpacity}
+              opacity={
+                webglAvailable
+                  ? circadian.ambientOpacity * 0.45
+                  : circadian.ambientOpacity
+              }
               className="pointer-events-none"
             />
 
@@ -1706,8 +2745,8 @@ export const RoomCanvas: React.FC<RoomCanvasProps> = ({
                   </g>
                 );
               })}
-          </svg>
-        </motion.div>
+          </motion.svg>
+        </div>
       </div>
     </div>
   );

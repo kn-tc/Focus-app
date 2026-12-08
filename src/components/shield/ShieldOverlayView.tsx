@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ShieldAlert, Sparkles, ArrowLeftRight, Lock } from 'lucide-react';
+import { useT } from '../../core/i18n';
 import { useFocusStore } from '../../core/store';
 
 const TOTAL_GRACE_SECONDS = 10;
@@ -52,6 +53,7 @@ const GentleBeanBadge: React.FC = () => (
 );
 
 export const ShieldOverlayView: React.FC = () => {
+  const { t, lang } = useT();
   const shield = useFocusStore((s) => s.shield);
   const focus = useFocusStore((s) => s.focus);
 
@@ -69,9 +71,9 @@ export const ShieldOverlayView: React.FC = () => {
   const intentionText =
     shield?.intention?.trim() ||
     focus.intention?.trim() ||
-    'Stay with your current focus block — you are protecting your flow.';
+    t.defaultIntentionFallback;
 
-  const appName = shield?.appName || 'Distracting Window';
+  const appName = shield?.appName || t.distractingWindow;
   const windowTitle = shield?.windowTitle || '';
   const violationCount = shield?.violationCount ?? 1;
   const isStrict = Boolean(shield?.strictMode);
@@ -95,12 +97,10 @@ export const ShieldOverlayView: React.FC = () => {
                 ) : (
                   <ShieldAlert className="h-3.5 w-3.5" />
                 )}
-                {isStrict ? 'Strict Focus Lock' : 'Deep Focus Shield'}
+                {isStrict ? t.strictFocusLock : t.deepFocusShield}
               </div>
               <h1 className="mt-1 font-display text-lg font-bold leading-tight text-espresso">
-                {isStrict
-                  ? 'Blocked window minimized'
-                  : 'Gentle drift detected'}
+                {isStrict ? t.blockedMinimized : t.gentleDrift}
               </h1>
               <p className="mt-0.5 max-w-[230px] truncate text-xs font-semibold text-mocha">
                 {appName}
@@ -114,7 +114,7 @@ export const ShieldOverlayView: React.FC = () => {
             <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-terracotta/40 bg-terracotta/10 text-terracotta-dark">
               <Lock className="h-6 w-6" />
               <span className="mt-1 text-[10px] font-bold uppercase tracking-wider">
-                Locked
+                {lang === 'vi' ? 'Đã khóa' : 'Locked'}
               </span>
             </div>
           ) : (
@@ -150,7 +150,7 @@ export const ShieldOverlayView: React.FC = () => {
                   {graceSeconds}s
                 </span>
                 <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-mocha">
-                  grace
+                  {t.grace}
                 </span>
               </div>
             </div>
@@ -161,7 +161,7 @@ export const ShieldOverlayView: React.FC = () => {
         <div className="my-3 rounded-2xl border border-oak bg-cream-soft/90 px-4 py-3.5 shadow-inner">
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sage-dark">
             <Sparkles className="h-3.5 w-3.5" />
-            Your Intention
+            {t.yourIntention}
           </div>
           <p className="mt-1.5 font-display text-base font-bold leading-snug text-espresso">
             “{intentionText}”
@@ -183,12 +183,10 @@ export const ShieldOverlayView: React.FC = () => {
           <div className="flex items-center justify-between text-xs text-mocha">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <ArrowLeftRight className="h-3.5 w-3.5 text-sage-dark" />
-              {isStrict
-                ? 'Blocked apps stay minimized until your session finishes'
-                : 'Switch back to work to resume seamlessly'}
+              {isStrict ? t.blockedStayMinimized : t.switchBackWork}
             </span>
             <span className="rounded-full bg-oak/50 px-2 py-0.5 text-[11px] font-bold text-espresso">
-              Nudge #{violationCount}
+              {t.nudge} #{violationCount}
             </span>
           </div>
         </div>

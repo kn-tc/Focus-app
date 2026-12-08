@@ -134,6 +134,664 @@ const SkinPatternLayer: React.FC<{
   );
 };
 
+// ----------------------------------------------------------------------------
+// Skin 01–14 Custom SVG Layers (12 Zodiac + Golden Fighter + Blindfolded Monk)
+// ----------------------------------------------------------------------------
+
+const SkinBackDecorLayer: React.FC<{
+  skinId: string;
+  state: BeanState;
+  ecoPaused: boolean;
+}> = ({ skinId, state, ecoPaused }) => {
+  const isHappy = state === 'HAPPY';
+  const isCalm = state === 'KNITTING' || state === 'IDLE';
+
+  switch (skinId) {
+    // Skin 01 (Rat): slender curled tail
+    case 'skin_01':
+      return (
+        <path
+          d="M 152 168 Q 180 174 184 152 Q 186 138 175 138"
+          fill="none"
+          stroke="#E4A8A8"
+          strokeWidth="4.5"
+          strokeLinecap="round"
+        />
+      );
+
+    // Skin 03 (Tiger): curving striped tail
+    case 'skin_03':
+      return (
+        <g>
+          <path
+            d="M 152 164 Q 184 166 186 138 Q 186 124 176 124"
+            fill="none"
+            stroke={OUTLINE}
+            strokeWidth="10"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 152 164 Q 184 166 186 138 Q 186 124 176 124"
+            fill="none"
+            stroke="#E59F52"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 173 162 L 177 155 M 181 148 L 188 146 M 180 132 L 186 131"
+            stroke="#5B3D28"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+        </g>
+      );
+
+    // Skin 04 (Cat / Rabbit): fluffy tail puff
+    case 'skin_04':
+      return (
+        <circle
+          cx="166"
+          cy="166"
+          r="12"
+          fill="#FAF6F0"
+          stroke={OUTLINE}
+          strokeWidth="2.8"
+        />
+      );
+
+    // Skin 05 (Dragon): wavy emerald tail with golden crest fin
+    case 'skin_05':
+      return (
+        <g>
+          <path
+            d="M 148 164 Q 178 174 188 148 Q 192 134 182 126"
+            fill="none"
+            stroke={OUTLINE}
+            strokeWidth="11"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 148 164 Q 178 174 188 148 Q 192 134 182 126"
+            fill="none"
+            stroke="#6EA185"
+            strokeWidth="7"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 179 124 L 194 114 L 192 134 Z"
+            fill="#E9C46A"
+            stroke={OUTLINE}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+        </g>
+      );
+
+    // Skin 06 (Snake): graceful coiled tail tip
+    case 'skin_06':
+      return (
+        <path
+          d="M 148 172 Q 180 182 186 164 Q 190 150 176 150"
+          fill="none"
+          stroke="#5B7048"
+          strokeWidth="6.5"
+          strokeLinecap="round"
+        />
+      );
+
+    // Skin 07 (Horse): flowing chestnut tail tuft
+    case 'skin_07':
+      return (
+        <path
+          d="M 154 156 Q 184 152 182 178 Q 172 176 160 172 Z"
+          fill="#6E4229"
+          stroke={OUTLINE}
+          strokeWidth="2.6"
+          strokeLinejoin="round"
+        />
+      );
+
+    // Skin 09 (Monkey): playful curled tail
+    case 'skin_09':
+      return (
+        <path
+          d="M 152 166 Q 184 166 184 140 Q 184 126 172 130 Q 166 134 172 140"
+          fill="none"
+          stroke="#9E6942"
+          strokeWidth="6.5"
+          strokeLinecap="round"
+        />
+      );
+
+    // Skin 10 (Rooster): warm feathered tail fan
+    case 'skin_10':
+      return (
+        <g>
+          <path
+            d="M 150 152 Q 184 124 190 146 Q 182 162 154 164 Z"
+            fill="#D65F4A"
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 154 158 Q 188 144 188 166 Q 174 176 154 168 Z"
+            fill="#F0C77A"
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+        </g>
+      );
+
+    // Skin 11 (Dog): cheerful wagging tail (gentle wag in IDLE/HAPPY)
+    case 'skin_11':
+      return (
+        <motion.path
+          d="M 154 162 Q 178 152 182 136"
+          fill="none"
+          stroke="#B8824E"
+          strokeWidth="8.5"
+          strokeLinecap="round"
+          style={{ originX: '154px', originY: '162px' }}
+          animate={
+            ecoPaused
+              ? { rotate: 0 }
+              : isHappy
+                ? { rotate: [-14, 16, -14] }
+                : isCalm
+                  ? { rotate: [-4, 5, -4] }
+                  : { rotate: 0 }
+          }
+          transition={
+            ecoPaused
+              ? { duration: 0.2 }
+              : {
+                  duration: isHappy ? 0.45 : 2.4,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }
+          }
+        />
+      );
+
+    // Skin 12 (Pig): cute curly spring tail
+    case 'skin_12':
+      return (
+        <path
+          d="M 154 164 C 166 158, 174 172, 166 174 C 158 176, 164 156, 178 160"
+          fill="none"
+          stroke="#DC959B"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+        />
+      );
+
+    // Skin 13 (Golden Fighter): calm golden aura in IDLE/KNITTING, vibrant burst in HAPPY
+    case 'skin_13':
+      return (
+        <g>
+          {/* Soft golden aura halo */}
+          <motion.ellipse
+            cx="110"
+            cy="122"
+            rx={isHappy ? 76 : 66}
+            ry={isHappy ? 86 : 74}
+            fill="#F7D36F"
+            animate={
+              ecoPaused
+                ? { opacity: isHappy ? 0.34 : 0.16, scale: 1 }
+                : isHappy
+                  ? { opacity: [0.24, 0.5, 0.24], scale: [0.96, 1.08, 0.96] }
+                  : { opacity: [0.1, 0.22, 0.1], scale: [0.98, 1.03, 0.98] }
+            }
+            style={{ originX: '110px', originY: '124px' }}
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : {
+                    duration: isHappy ? 1.1 : 3.4,
+                    repeat: Infinity,
+                    ease: 'easeInOut',
+                  }
+            }
+          />
+          {/* Outer fiery gold aura silhouette */}
+          <motion.path
+            d="M 52 178 C 40 144, 48 92, 66 64 L 74 74 C 82 44, 98 28, 110 20 C 122 28, 138 44, 146 74 L 154 64 C 172 92, 180 144, 168 178 Z"
+            fill="none"
+            stroke="#F4C44E"
+            strokeWidth={isHappy ? 4.5 : 2.6}
+            strokeLinejoin="round"
+            animate={
+              ecoPaused
+                ? { opacity: isHappy ? 0.72 : 0.28, scale: 1 }
+                : isHappy
+                  ? { opacity: [0.45, 0.92, 0.45], scale: [0.97, 1.07, 0.97] }
+                  : { opacity: [0.18, 0.34, 0.18], scale: [0.99, 1.02, 0.99] }
+            }
+            style={{ originX: '110px', originY: '150px' }}
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : {
+                    duration: isHappy ? 0.9 : 3.2,
+                    repeat: Infinity,
+                    ease: 'easeInOut',
+                  }
+            }
+          />
+        </g>
+      );
+
+    // Skin 14 (Blindfolded Monk): serene jade chi glow & swirl
+    case 'skin_14':
+      return (
+        <g>
+          <motion.circle
+            cx="110"
+            cy="126"
+            r={isHappy ? 74 : 64}
+            fill="#6FB08E"
+            animate={
+              ecoPaused
+                ? { opacity: isHappy ? 0.24 : 0.1 }
+                : isHappy
+                  ? { opacity: [0.16, 0.32, 0.16], scale: [0.97, 1.06, 0.97] }
+                  : { opacity: [0.07, 0.14, 0.07] }
+            }
+            style={{ originX: '110px', originY: '126px' }}
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : {
+                    duration: isHappy ? 1.8 : 4.0,
+                    repeat: Infinity,
+                    ease: 'easeInOut',
+                  }
+            }
+          />
+          {isHappy && (
+            <motion.g
+              style={{ originX: '110px', originY: '126px' }}
+              animate={ecoPaused ? { rotate: 0 } : { rotate: 360 }}
+              transition={
+                ecoPaused
+                  ? { duration: 0.2 }
+                  : { duration: 5.5, repeat: Infinity, ease: 'linear' }
+              }
+            >
+              <path
+                d="M 46 126 A 64 64 0 0 1 110 62"
+                fill="none"
+                stroke="#6FB08E"
+                strokeWidth="4"
+                strokeLinecap="round"
+                opacity={0.75}
+              />
+              <path
+                d="M 174 126 A 64 64 0 0 1 110 190"
+                fill="none"
+                stroke="#F2CC8F"
+                strokeWidth="4"
+                strokeLinecap="round"
+                opacity={0.75}
+              />
+              <circle cx="110" cy="62" r="4.5" fill="#A8DEC0" />
+              <circle cx="110" cy="190" r="4.5" fill="#F2CC8F" />
+            </motion.g>
+          )}
+        </g>
+      );
+
+    default:
+      return null;
+  }
+};
+
+const SkinBodyAccentLayer: React.FC<{ skinId: string }> = ({ skinId }) => {
+  switch (skinId) {
+    // Skin 05 (Dragon): subtle pearl belly ridges
+    case 'skin_05':
+      return (
+        <g opacity={0.55}>
+          <ellipse cx="110" cy="156" rx="26" ry="22" fill="#F4E6BE" />
+          <path
+            d="M 94 148 Q 110 153 126 148 M 92 159 Q 110 164 128 159 M 96 170 Q 110 174 124 170"
+            stroke="#C7A967"
+            strokeWidth="2"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      );
+
+    // Skin 09 (Monkey): warm cream face heart mask
+    case 'skin_09':
+      return (
+        <path
+          d="M 110 88 C 96 80, 74 92, 76 112 C 78 130, 96 138, 110 138 C 124 138, 142 130, 144 112 C 146 92, 124 80, 110 88 Z"
+          fill="#F5E1C8"
+          opacity={0.92}
+        />
+      );
+
+    // Skin 13 (Golden Fighter): orange martial gi tunic + deep navy sash belt
+    case 'skin_13':
+      return (
+        <g>
+          {/* Orange gi body wrap */}
+          <path
+            d="M 63 134 C 60 158, 74 186, 110 187 C 146 186, 160 158, 157 134 L 130 134 L 110 150 L 90 134 Z"
+            fill="#E87A35"
+            stroke={OUTLINE}
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+          {/* Deep navy undershirt V */}
+          <path
+            d="M 94 134 L 110 148 L 126 134 Z"
+            fill="#34466B"
+            stroke={OUTLINE}
+            strokeWidth="2"
+          />
+          {/* Navy martial belt sash */}
+          <path
+            d="M 62 158 Q 110 168 158 158 L 156 168 Q 110 178 64 168 Z"
+            fill="#34466B"
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+          />
+          {/* Emblem circle on chest */}
+          <circle
+            cx="132"
+            cy="148"
+            r="6.5"
+            fill="#FAF6F0"
+            stroke={OUTLINE}
+            strokeWidth="1.6"
+          />
+          <circle cx="132" cy="148" r="2.2" fill="#3D322C" />
+        </g>
+      );
+
+    // Skin 14 (Blindfolded Monk): jade martial tunic wraps + wooden prayer beads
+    case 'skin_14':
+      return (
+        <g>
+          {/* Jade robe wrap */}
+          <path
+            d="M 64 138 C 62 162, 78 186, 110 187 C 142 186, 158 162, 156 138 L 134 136 L 110 152 L 86 136 Z"
+            fill="#4E8C6E"
+            stroke={OUTLINE}
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+          {/* Warm cream sash */}
+          <path
+            d="M 64 159 Q 110 167 156 159 L 154 168 Q 110 176 66 168 Z"
+            fill="#C94A4A"
+            stroke={OUTLINE}
+            strokeWidth="2.2"
+          />
+          {/* Tiny golden-wood prayer beads across chest */}
+          {[88, 97, 106, 115, 124, 133].map((bx, i) => (
+            <circle
+              key={bx}
+              cx={bx}
+              cy={138 + Math.sin((i / 5) * Math.PI) * 9}
+              r="3.4"
+              fill="#D4A455"
+              stroke={OUTLINE}
+              strokeWidth="1.4"
+            />
+          ))}
+        </g>
+      );
+
+    default:
+      return null;
+  }
+};
+
+const SkinHeadFaceDecorLayer: React.FC<{
+  skinId: string;
+  state: BeanState;
+  ecoPaused: boolean;
+}> = ({ skinId, state, ecoPaused }) => {
+  switch (skinId) {
+    // Skin 01 (Rat): round mouse ears + delicate whiskers
+    case 'skin_01':
+      return (
+        <g>
+          <circle cx="76" cy="64" r="16" fill="#C4C9CF" stroke={OUTLINE} strokeWidth="2.8" />
+          <circle cx="76" cy="64" r="9" fill="#E8B2B2" />
+          <circle cx="144" cy="64" r="16" fill="#C4C9CF" stroke={OUTLINE} strokeWidth="2.8" />
+          <circle cx="144" cy="64" r="9" fill="#E8B2B2" />
+          <g stroke={OUTLINE} strokeWidth="2" strokeLinecap="round" opacity={0.7}>
+            <line x1="56" y1="114" x2="73" y2="117" />
+            <line x1="55" y1="123" x2="73" y2="122" />
+            <line x1="164" y1="114" x2="147" y2="117" />
+            <line x1="165" y1="123" x2="147" y2="122" />
+          </g>
+        </g>
+      );
+
+    // Skin 02 (Buffalo): curved cream horns + side ox ears
+    case 'skin_02':
+      return (
+        <g>
+          <ellipse cx="66" cy="84" rx="11" ry="6.5" transform="rotate(-18 66 84)" fill="#857061" stroke={OUTLINE} strokeWidth="2.5" />
+          <ellipse cx="154" cy="84" rx="11" ry="6.5" transform="rotate(18 154 84)" fill="#857061" stroke={OUTLINE} strokeWidth="2.5" />
+          <path d="M 78 66 C 62 56, 62 36, 76 34 C 72 44, 76 52, 88 58 Z" fill="#EFE4CE" stroke={OUTLINE} strokeWidth="2.6" strokeLinejoin="round" />
+          <path d="M 142 66 C 158 56, 158 36, 144 34 C 148 44, 144 52, 132 58 Z" fill="#EFE4CE" stroke={OUTLINE} strokeWidth="2.6" strokeLinejoin="round" />
+        </g>
+      );
+
+    // Skin 03 (Tiger): rounded tiger ears + forehead stripes + whiskers
+    case 'skin_03':
+      return (
+        <g>
+          <circle cx="77" cy="65" r="13" fill="#E59F52" stroke={OUTLINE} strokeWidth="2.8" />
+          <circle cx="77" cy="65" r="6.5" fill="#F6D4A8" />
+          <circle cx="143" cy="65" r="13" fill="#E59F52" stroke={OUTLINE} strokeWidth="2.8" />
+          <circle cx="143" cy="65" r="6.5" fill="#F6D4A8" />
+          {/* Classic forehead stripes */}
+          <path d="M 101 69 L 119 69 M 103 76 L 117 76 M 110 64 L 110 80" stroke="#5B3D28" strokeWidth="2.8" strokeLinecap="round" />
+          <g stroke="#5B3D28" strokeWidth="2" strokeLinecap="round" opacity={0.75}>
+            <line x1="58" y1="114" x2="72" y2="117" />
+            <line x1="58" y1="122" x2="72" y2="122" />
+            <line x1="162" y1="114" x2="148" y2="117" />
+            <line x1="162" y1="122" x2="148" y2="122" />
+          </g>
+        </g>
+      );
+
+    // Skin 04 (Cat / Rabbit): soft tall ears + whiskers
+    case 'skin_04':
+      return (
+        <g>
+          <path d="M 78 68 C 72 34, 88 26, 94 58 Z" fill="#F3E3D3" stroke={OUTLINE} strokeWidth="2.8" strokeLinejoin="round" />
+          <path d="M 82 61 C 80 42, 88 38, 90 57 Z" fill="#EBB4B0" />
+          <path d="M 142 68 C 148 34, 132 26, 126 58 Z" fill="#F3E3D3" stroke={OUTLINE} strokeWidth="2.8" strokeLinejoin="round" />
+          <path d="M 138 61 C 140 42, 132 38, 130 57 Z" fill="#EBB4B0" />
+          <g stroke={OUTLINE} strokeWidth="1.9" strokeLinecap="round" opacity={0.6}>
+            <line x1="57" y1="115" x2="73" y2="118" />
+            <line x1="58" y1="123" x2="73" y2="123" />
+            <line x1="163" y1="115" x2="147" y2="118" />
+            <line x1="162" y1="123" x2="147" y2="123" />
+          </g>
+        </g>
+      );
+
+    // Skin 05 (Dragon): golden antler horns + flowing whiskers
+    case 'skin_05':
+      return (
+        <g>
+          <path d="M 86 62 L 76 34 M 80 48 L 68 42" stroke="#E9C46A" strokeWidth="5.5" strokeLinecap="round" />
+          <path d="M 86 62 L 76 34 M 80 48 L 68 42" stroke={OUTLINE} strokeWidth="2" strokeLinecap="round" opacity={0.55} />
+          <path d="M 134 62 L 144 34 M 140 48 L 152 42" stroke="#E9C46A" strokeWidth="5.5" strokeLinecap="round" />
+          <path d="M 134 62 L 144 34 M 140 48 L 152 42" stroke={OUTLINE} strokeWidth="2" strokeLinecap="round" opacity={0.55} />
+          {/* Flowing golden dragon whiskers */}
+          <path d="M 74 118 Q 56 122 52 132 M 146 118 Q 164 122 168 132" stroke="#E9C46A" strokeWidth="3" strokeLinecap="round" fill="none" />
+        </g>
+      );
+
+    // Skin 06 (Snake): golden diamond brow charm + tiny cute forked smile tip
+    case 'skin_06':
+      return (
+        <g>
+          <path d="M 110 66 L 116 74 L 110 82 L 104 74 Z" fill="#F2CC8F" stroke={OUTLINE} strokeWidth="1.8" />
+          {state !== 'SLEEP' && state !== 'SAD' && (
+            <path
+              d="M 110 125 L 110 132 M 110 132 L 107 135 M 110 132 L 113 135"
+              stroke="#E07A5F"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          )}
+        </g>
+      );
+
+    // Skin 07 (Horse): upright ears + chestnut mane tuft
+    case 'skin_07':
+      return (
+        <g>
+          <path d="M 78 66 L 74 42 L 92 58 Z" fill="#BD8056" stroke={OUTLINE} strokeWidth="2.6" strokeLinejoin="round" />
+          <path d="M 142 66 L 146 42 L 128 58 Z" fill="#BD8056" stroke={OUTLINE} strokeWidth="2.6" strokeLinejoin="round" />
+          <path d="M 96 58 Q 110 42 124 58 Q 116 74 106 72 Q 100 78 96 58 Z" fill="#6E4229" stroke={OUTLINE} strokeWidth="2.4" strokeLinejoin="round" />
+        </g>
+      );
+
+    // Skin 08 (Goat): fluffy cloud crown + cozy spiral horns
+    case 'skin_08':
+      return (
+        <g>
+          {/* Spiral horns */}
+          <path d="M 80 68 C 60 62, 58 40, 74 42 C 80 43, 82 52, 76 54" fill="none" stroke="#CBB89D" strokeWidth="6.5" strokeLinecap="round" />
+          <path d="M 140 68 C 160 62, 162 40, 146 42 C 140 43, 138 52, 144 54" fill="none" stroke="#CBB89D" strokeWidth="6.5" strokeLinecap="round" />
+          {/* Wool puff crown */}
+          <circle cx="96" cy="57" r="10" fill="#FAF6F0" stroke={OUTLINE} strokeWidth="2.4" />
+          <circle cx="110" cy="53" r="12" fill="#FAF6F0" stroke={OUTLINE} strokeWidth="2.4" />
+          <circle cx="124" cy="57" r="10" fill="#FAF6F0" stroke={OUTLINE} strokeWidth="2.4" />
+        </g>
+      );
+
+    // Skin 09 (Monkey): round ears
+    case 'skin_09':
+      return (
+        <g>
+          <circle cx="62" cy="96" r="12" fill="#C48A5E" stroke={OUTLINE} strokeWidth="2.6" />
+          <circle cx="62" cy="96" r="6" fill="#F2DCC2" />
+          <circle cx="158" cy="96" r="12" fill="#C48A5E" stroke={OUTLINE} strokeWidth="2.6" />
+          <circle cx="158" cy="96" r="6" fill="#F2DCC2" />
+        </g>
+      );
+
+    // Skin 10 (Rooster): scalloped crimson comb crest
+    case 'skin_10':
+      return (
+        <g>
+          <path
+            d="M 92 60 C 88 44, 100 38, 106 48 C 110 34, 124 36, 124 50 C 132 44, 138 54, 130 62 Z"
+            fill="#D65F4A"
+            stroke={OUTLINE}
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          {/* Cute tiny golden beak charm */}
+          <path d="M 106 115 L 114 115 L 110 121 Z" fill="#E59F42" stroke={OUTLINE} strokeWidth="1.6" strokeLinejoin="round" />
+        </g>
+      );
+
+    // Skin 11 (Dog): floppy caramel puppy ears
+    case 'skin_11':
+      return (
+        <g>
+          <path d="M 74 68 C 52 74, 48 108, 60 114 C 70 118, 76 96, 78 76 Z" fill="#9E6E42" stroke={OUTLINE} strokeWidth="2.8" strokeLinejoin="round" />
+          <path d="M 146 68 C 168 74, 172 108, 160 114 C 150 118, 144 96, 142 76 Z" fill="#9E6E42" stroke={OUTLINE} strokeWidth="2.8" strokeLinejoin="round" />
+        </g>
+      );
+
+    // Skin 12 (Pig): cute folded pig ears + oval button snout
+    case 'skin_12':
+      return (
+        <g>
+          <path d="M 74 72 C 62 54, 78 44, 92 60 Z" fill="#F2C1C1" stroke={OUTLINE} strokeWidth="2.6" strokeLinejoin="round" />
+          <path d="M 146 72 C 158 54, 142 44, 128 60 Z" fill="#F2C1C1" stroke={OUTLINE} strokeWidth="2.6" strokeLinejoin="round" />
+          {/* Little oval button snout */}
+          <ellipse cx="110" cy="117" rx="10" ry="6.5" fill="#E89FA6" stroke={OUTLINE} strokeWidth="2" />
+          <circle cx="106.5" cy="117" r="1.7" fill={OUTLINE} />
+          <circle cx="113.5" cy="117" r="1.7" fill={OUTLINE} />
+        </g>
+      );
+
+    // Skin 13 (Golden Fighter): iconic spiky golden hair crown
+    case 'skin_13':
+      return (
+        <path
+          d="M 68 74 L 56 54 L 78 58 L 76 32 L 98 48 L 110 20 L 122 48 L 144 32 L 142 58 L 164 54 L 152 74 Q 130 62 110 66 Q 90 62 68 74 Z"
+          fill="#F7CF52"
+          stroke={OUTLINE}
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
+      );
+
+    // Skin 14 (Blindfolded Monk): crimson headband blindfold + flowing ribbon tails
+    case 'skin_14':
+      return (
+        <g>
+          {/* Fluttering crimson headband tails */}
+          <motion.g
+            style={{ originX: '154px', originY: '106px' }}
+            animate={ecoPaused ? { rotate: 0 } : { rotate: [-4, 6, -4] }}
+            transition={
+              ecoPaused
+                ? { duration: 0.2 }
+                : { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }
+            }
+          >
+            <path
+              d="M 154 103 Q 174 96 184 108 L 176 116 Q 168 108 153 111 Z"
+              fill="#C94A4A"
+              stroke={OUTLINE}
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M 154 109 Q 174 114 180 128 L 171 131 Q 166 120 152 115 Z"
+              fill="#B23C3C"
+              stroke={OUTLINE}
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+          </motion.g>
+          {/* Blindfold wrap across eyes */}
+          <path
+            d="M 64 98 Q 110 92 156 98 L 157 115 Q 110 120 63 115 Z"
+            fill="#C94A4A"
+            stroke={OUTLINE}
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+          {/* Subtle cloth fold lines */}
+          <path
+            d="M 78 105 Q 110 102 142 105 M 84 111 Q 110 109 136 111"
+            stroke="#942E2E"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            fill="none"
+            opacity={0.7}
+          />
+        </g>
+      );
+
+    default:
+      return null;
+  }
+};
+
 const BodyAccessoryLayer: React.FC<{ accessory: AccessoryDef }> = ({
   accessory,
 }) => {
@@ -933,6 +1591,13 @@ export const BeanActor: React.FC<BeanActorProps> = ({
           animate={bodyMotion.animate}
           transition={bodyMotion.transition}
         >
+          {/* Behind-body skin details (tails, manes, Fighter aura, Monk chi) */}
+          <SkinBackDecorLayer
+            skinId={skin.id}
+            state={state}
+            ecoPaused={paused}
+          />
+
           {/* Little Bean feet */}
           <ellipse
             cx="90"
@@ -984,6 +1649,9 @@ export const BeanActor: React.FC<BeanActorProps> = ({
             strokeWidth="3.5"
             strokeLinejoin="round"
           />
+
+          {/* Skin-specific Body Accents (Dragon scales, Monkey mask, Fighter gi, Monk jade wraps) */}
+          <SkinBodyAccentLayer skinId={skin.id} />
 
           {/* Body Accessory Layer (scarf / cardigan / bow tie) */}
           {bodyAcc && <BodyAccessoryLayer accessory={bodyAcc} />}
@@ -1110,6 +1778,13 @@ export const BeanActor: React.FC<BeanActorProps> = ({
               />
             </g>
           )}
+
+          {/* Skin Head & Face Features (Zodiac ears/horns/whiskers, Fighter hair, Monk blindfold) */}
+          <SkinHeadFaceDecorLayer
+            skinId={skin.id}
+            state={state}
+            ecoPaused={paused}
+          />
 
           {/* Face Accessory Layer (glasses / rosy blush / monocle) */}
           {faceAcc && <FaceAccessoryLayer accessory={faceAcc} />}

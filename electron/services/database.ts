@@ -6,9 +6,12 @@ import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js
 import {
   DEFAULT_SOUND_MIXER_STATE,
   IDLE_FOCUS_TICK,
+  type ActionResult,
+  type AddBlockedAppInput,
   type AnalyticsData,
   type AppSettings,
   type BeanStylePatch,
+  type BlockedAppMutationResult,
   type BlockedAppRule,
   type BootstrapState,
   type BrainDump,
@@ -18,18 +21,25 @@ import {
   type FocusSession,
   type FocusTag,
   type FocusTickPayload,
+  type ForestCareAction,
+  type ForestSupplies,
+  type ForestSupplyType,
   type InventoryItem,
   type InventoryItemType,
   type MusicPreset,
   type PeakHourIntegrityItem,
   type Placement,
+  type PlantedTree,
   type Profile,
   type Room,
+  type RuleMutationInput,
   type SaveMusicPresetInput,
   type SaveSoundscapePresetInput,
   type SoundMixerState,
   type SoundscapePreset,
   type TagDistributionItem,
+  type TreeGrowthStage,
+  type TreeSpeciesId,
 } from '../../src/core/types';
 
 export interface DataPathInfo {
@@ -41,20 +51,28 @@ export interface DataPathInfo {
 
 const DEFAULT_ROOM_COSTS: Record<string, number> = {
   office: 0,
+  forest_3d: 0,
   living_room: 600,
   garden: 1500,
   cafe_corner: 3000,
+  library: 4500,
+  rooftop_loft: 6000,
+  sakura_courtyard: 8000,
 };
 
 const DEFAULT_APP_SETTINGS: AppSettings = {
+  language: 'en',
   localMusicFolder: null,
   deepFocusDefault: false,
-  strictBlockingMode: true,
+  strictBlockingMode: false,
   autoBreakMinutes: 5,
   defaultFocusMinutes: 25,
   defaultBreakMinutes: 5,
   flowtimeBreakRatio: 5,
   circadianOverride: 'auto',
+  roomBackgroundTheme: 'auto',
+  systemSyncBackground: true,
+  vfxQuality: 'standard',
   lofiBpm: 70,
   autoPlayLofiOnFocus: true,
   minimizeToTray: true,
@@ -62,7 +80,110 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
   systemPermissionAsked: false,
 };
 
+export function computeTreeStage(growthXp: number): TreeGrowthStage {
+  const xp = Math.max(0, Math.floor(growthXp));
+  if (xp >= 180) return 4;
+  if (xp >= 100) return 3;
+  if (xp >= 50) return 2;
+  if (xp >= 20) return 1;
+  return 0;
+}
+
 const ADMIN_PIN = '4117';
+export const RULE_MUTATION_COST_SOCKS = 2000;
+export const DEFAULT_RULE_FREE_DAYS = 3;
+export const DAILY_RULE_UPKEEP_SOCKS = 500;
+
+const DEFAULT_BLOCKED_SEEDS: ReadonlyArray<{
+  processName: string;
+  displayName: string;
+  defaultRegex: string | null;
+}> = [
+  {
+    processName: 'chrome.exe',
+    displayName: 'Chrome Distraction Tabs',
+    defaultRegex: 'YouTube|Facebook|TikTok|Instagram|Reddit',
+  },
+  {
+    processName: 'msedge.exe',
+    displayName: 'Edge Distraction Tabs',
+    defaultRegex: 'YouTube|Facebook|TikTok|Instagram|Reddit',
+  },
+  {
+    processName: 'LeagueClient.exe',
+    displayName: 'League of Legends',
+    defaultRegex: null,
+  },
+];
+
+export function splitRegexTokens(regex: string | null | undefined): string[] {
+  if (!regex) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of regex.split('|')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+export function rebuildRuleRegex(params: {
+  defaultRegex: string | null;
+  disabledDefaultTokens: string[];
+  optionalTokens: string[];
+}): string | null {
+  const disabledSet = new Set(
+    params.disabledDefaultTokens.map((t) => t.trim().toLowerCase())
+  );
+  const activeDefaults = splitRegexTokens(params.defaultRegex).filter(
+    (t) => !disabledSet.has(t.toLowerCase())
+  );
+  const combined: string[] = [];
+  const seen = new Set<string>();
+  for (const tok of [...activeDefaults, ...params.optionalTokens]) {
+    const trimmed = tok.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combined.push(trimmed);
+  }
+  return combined.length > 0 ? combined.join('|') : null;
+}
+
+export function addDaysToDateStr(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+  utc.setUTCDate(utc.getUTCDate() + days);
+  const ny = utc.getUTCFullYear();
+  const nm = String(utc.getUTCMonth() + 1).padStart(2, '0');
+  const nd = String(utc.getUTCDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+}
+
+export function diffDaysBetweenDateStrs(fromDateStr: string, toDateStr: string): number {
+  const [fy, fm, fd] = fromDateStr.split('-').map(Number);
+  const [ty, tm, td] = toDateStr.split('-').map(Number);
+  const fromMs = Date.UTC(fy, (fm || 1) - 1, fd || 1);
+  const toMs = Date.UTC(ty, (tm || 1) - 1, td || 1);
+  return Math.floor((toMs - fromMs) / 86_400_000);
+}
+
+function parseJsonStringArray(raw: SqlValue | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(String(raw));
+    return Array.isArray(parsed)
+      ? parsed.map((v) => String(v).trim()).filter(Boolean)
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export function formatLocalDate(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -233,7 +354,13 @@ CREATE TABLE IF NOT EXISTS blocked_apps (
   process_name TEXT PRIMARY KEY,
   display_name TEXT NOT NULL,
   match_window_title_regex TEXT,
-  is_enabled INTEGER NOT NULL DEFAULT 1
+  is_enabled INTEGER NOT NULL DEFAULT 1,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  default_regex TEXT,
+  disabled_default_tokens_json TEXT NOT NULL DEFAULT '[]',
+  optional_tokens_json TEXT NOT NULL DEFAULT '[]',
+  free_until_date TEXT,
+  last_upkeep_date TEXT
 );
 
 CREATE TABLE IF NOT EXISTS custom_music_presets (
@@ -254,6 +381,22 @@ CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
   value_json TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS forest_trees (
+  plot_id TEXT PRIMARY KEY,
+  species_id TEXT NOT NULL CHECK (species_id IN ('pine', 'sakura', 'ginkgo', 'willow', 'oak', 'bamboo')),
+  growth_xp INTEGER NOT NULL DEFAULT 0,
+  hydration INTEGER NOT NULL DEFAULT 85,
+  fertilized INTEGER NOT NULL DEFAULT 0,
+  last_cared_date TEXT NOT NULL,
+  planted_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS forest_supplies (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  water_drops INTEGER NOT NULL DEFAULT 3,
+  fertilizer_bags INTEGER NOT NULL DEFAULT 1
+);
 `;
 
 const SEED_SQL = `
@@ -261,10 +404,16 @@ INSERT OR IGNORE INTO user_profile (id, bean_name, socks_balance, scarves_balanc
 VALUES (1, 'Bean', 5000, 0, 'office', 'skin_pinto');
 
 INSERT OR IGNORE INTO unlocked_rooms (room_id, completion_reward_claimed)
-VALUES ('office', 0);
+VALUES ('office', 0), ('forest_3d', 0);
 
 INSERT OR IGNORE INTO user_inventory (item_id, item_type)
 VALUES ('skin_pinto', 'skin');
+
+INSERT OR IGNORE INTO forest_supplies (id, water_drops, fertilizer_bags)
+VALUES (1, 3, 1);
+
+INSERT OR IGNORE INTO forest_trees (plot_id, species_id, growth_xp, hydration, fertilized, last_cared_date)
+VALUES ('plot_0', 'pine', 25, 85, 0, date('now', 'localtime'));
 
 INSERT OR IGNORE INTO focus_tags (id, name, color_hex) VALUES
   ('tag_coding', 'Coding', '#5E8C61'),
@@ -273,10 +422,13 @@ INSERT OR IGNORE INTO focus_tags (id, name, color_hex) VALUES
   ('tag_reading', 'Reading', '#D49A6A'),
   ('tag_design', 'Design', '#9B72AA');
 
-INSERT OR IGNORE INTO blocked_apps (process_name, display_name, match_window_title_regex, is_enabled) VALUES
-  ('chrome.exe', 'Chrome Distraction Tabs', 'YouTube|Facebook|TikTok|Instagram|Reddit', 0),
-  ('msedge.exe', 'Edge Distraction Tabs', 'YouTube|Facebook|TikTok|Instagram|Reddit', 0),
-  ('LeagueClient.exe', 'League of Legends', NULL, 0);
+INSERT OR IGNORE INTO blocked_apps (
+  process_name, display_name, match_window_title_regex, is_enabled,
+  is_default, default_regex, disabled_default_tokens_json, optional_tokens_json
+) VALUES
+  ('chrome.exe', 'Chrome Distraction Tabs', 'YouTube|Facebook|TikTok|Instagram|Reddit', 1, 1, 'YouTube|Facebook|TikTok|Instagram|Reddit', '[]', '[]'),
+  ('msedge.exe', 'Edge Distraction Tabs', 'YouTube|Facebook|TikTok|Instagram|Reddit', 1, 1, 'YouTube|Facebook|TikTok|Instagram|Reddit', '[]', '[]'),
+  ('LeagueClient.exe', 'League of Legends', NULL, 1, 1, NULL, '[]', '[]');
 
 DELETE FROM custom_music_presets WHERE source_type = 'YOUTUBE';
 
@@ -299,6 +451,8 @@ interface BackupPayload {
     custom_music_presets: Record<string, SqlValue>[];
     soundscape_presets: Record<string, SqlValue>[];
     app_settings: Record<string, SqlValue>[];
+    forest_trees?: Record<string, SqlValue>[];
+    forest_supplies?: Record<string, SqlValue>[];
   };
 }
 
@@ -329,8 +483,74 @@ export class DatabaseService {
     }
 
     this.db.run(SCHEMA_SQL);
+    this.migrateBlockedAppsSchema();
     this.db.run(SEED_SQL);
+    this.backfillDefaultBlockedApps();
     this.save();
+  }
+
+  private migrateBlockedAppsSchema(): void {
+    const cols = this.queryAll<Record<string, SqlValue>>(
+      'PRAGMA table_info(blocked_apps)'
+    ).map((r) => String(r.name));
+    const colSet = new Set(cols);
+
+    const additions: Array<[string, string]> = [
+      ['is_default', 'INTEGER NOT NULL DEFAULT 0'],
+      ['default_regex', 'TEXT'],
+      ['disabled_default_tokens_json', "TEXT NOT NULL DEFAULT '[]'"],
+      ['optional_tokens_json', "TEXT NOT NULL DEFAULT '[]'"],
+      ['free_until_date', 'TEXT'],
+      ['last_upkeep_date', 'TEXT'],
+    ];
+
+    for (const [col, def] of additions) {
+      if (!colSet.has(col)) {
+        this.exec(`ALTER TABLE blocked_apps ADD COLUMN ${col} ${def}`);
+      }
+    }
+  }
+
+  private backfillDefaultBlockedApps(): void {
+    for (const seed of DEFAULT_BLOCKED_SEEDS) {
+      const existing = this.queryOne<Record<string, SqlValue>>(
+        'SELECT * FROM blocked_apps WHERE LOWER(process_name) = LOWER(?)',
+        [seed.processName]
+      );
+      if (!existing) continue;
+      if (Number(existing.is_default ?? 0) === 1) continue;
+
+      const defaultTokens = splitRegexTokens(seed.defaultRegex);
+      const defaultLower = new Set(defaultTokens.map((t) => t.toLowerCase()));
+      const currentTokens = splitRegexTokens(
+        existing.match_window_title_regex
+          ? String(existing.match_window_title_regex)
+          : null
+      );
+      const optionalTokens = currentTokens.filter(
+        (t) => !defaultLower.has(t.toLowerCase())
+      );
+      const rebuilt = rebuildRuleRegex({
+        defaultRegex: seed.defaultRegex,
+        disabledDefaultTokens: [],
+        optionalTokens,
+      });
+
+      this.exec(
+        `UPDATE blocked_apps
+         SET is_default = 1,
+             default_regex = ?,
+             optional_tokens_json = ?,
+             match_window_title_regex = ?
+         WHERE process_name = ?`,
+        [
+          seed.defaultRegex,
+          JSON.stringify(optionalTokens),
+          rebuilt,
+          String(existing.process_name),
+        ]
+      );
+    }
   }
 
   private getDb(): SqlJsDatabase {
@@ -1055,20 +1275,34 @@ export class DatabaseService {
   }
 
   // --------------------------------------------------------------------------
-  // Blocked Apps
+  // Blocked Apps & Rule Commitment Economy
   // --------------------------------------------------------------------------
 
-  public getBlockedApps(): BlockedAppRule[] {
-    return this.queryAll<Record<string, SqlValue>>(
-      'SELECT process_name, display_name, match_window_title_regex, is_enabled FROM blocked_apps ORDER BY display_name ASC'
-    ).map((r) => ({
+  private mapBlockedAppRow(r: Record<string, SqlValue>): BlockedAppRule {
+    return {
       processName: String(r.process_name),
       displayName: String(r.display_name),
       matchWindowTitleRegex: r.match_window_title_regex
         ? String(r.match_window_title_regex)
         : null,
       isEnabled: Number(r.is_enabled) === 1,
-    }));
+      isDefault: Number(r.is_default ?? 0) === 1,
+      defaultRegex: r.default_regex ? String(r.default_regex) : null,
+      disabledDefaultTokens: parseJsonStringArray(r.disabled_default_tokens_json),
+      optionalTokens: parseJsonStringArray(r.optional_tokens_json),
+      freeUntilDate: r.free_until_date ? String(r.free_until_date) : null,
+      lastUpkeepDate: r.last_upkeep_date ? String(r.last_upkeep_date) : null,
+    };
+  }
+
+  public getBlockedApps(): BlockedAppRule[] {
+    return this.queryAll<Record<string, SqlValue>>(
+      `SELECT process_name, display_name, match_window_title_regex, is_enabled,
+              is_default, default_regex, disabled_default_tokens_json,
+              optional_tokens_json, free_until_date, last_upkeep_date
+       FROM blocked_apps
+       ORDER BY is_default DESC, display_name ASC`
+    ).map((r) => this.mapBlockedAppRow(r));
   }
 
   public saveBlockedApps(rules: BlockedAppRule[]): BlockedAppRule[] {
@@ -1079,14 +1313,29 @@ export class DatabaseService {
       for (const rule of rules) {
         const proc = rule.processName.trim();
         if (!proc) continue;
+        const isDefault = rule.isDefault ? 1 : 0;
+        const defaultRegex = rule.defaultRegex?.trim() || null;
+        const disabledDefaultTokens = rule.disabledDefaultTokens ?? [];
+        const optionalTokens =
+          rule.optionalTokens ??
+          (isDefault ? [] : splitRegexTokens(rule.matchWindowTitleRegex));
         db.run(
-          `INSERT OR REPLACE INTO blocked_apps (process_name, display_name, match_window_title_regex, is_enabled)
-           VALUES (?, ?, ?, ?)`,
+          `INSERT OR REPLACE INTO blocked_apps (
+             process_name, display_name, match_window_title_regex, is_enabled,
+             is_default, default_regex, disabled_default_tokens_json,
+             optional_tokens_json, free_until_date, last_upkeep_date
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             proc,
             rule.displayName.trim() || proc,
             rule.matchWindowTitleRegex?.trim() || null,
             rule.isEnabled ? 1 : 0,
+            isDefault,
+            defaultRegex,
+            JSON.stringify(disabledDefaultTokens),
+            JSON.stringify(optionalTokens),
+            rule.freeUntilDate ?? null,
+            rule.lastUpkeepDate ?? null,
           ]
         );
       }
@@ -1097,6 +1346,508 @@ export class DatabaseService {
     }
     this.save();
     return this.getBlockedApps();
+  }
+
+  public addOrMergeBlockedApp(
+    input: AddBlockedAppInput
+  ): ActionResult<BlockedAppMutationResult> {
+    const proc = input.processName.trim();
+    if (!proc) {
+      return { ok: false, error: 'Process name is required.' };
+    }
+
+    const incomingTokens = splitRegexTokens(input.matchWindowTitleRegex);
+    const existingRow = this.queryOne<Record<string, SqlValue>>(
+      'SELECT * FROM blocked_apps WHERE LOWER(process_name) = LOWER(?)',
+      [proc]
+    );
+
+    if (existingRow) {
+      const existing = this.mapBlockedAppRow(existingRow);
+      if (incomingTokens.length === 0) {
+        return {
+          ok: true,
+          data: {
+            rules: this.getBlockedApps(),
+            profile: this.getProfile(),
+            message: 'Existing app rule kept intact',
+            socksCharged: 0,
+          },
+        };
+      }
+
+      const defaultTokens = splitRegexTokens(existing.defaultRegex);
+      const defaultMap = new Map(
+        defaultTokens.map((t) => [t.toLowerCase(), t])
+      );
+      const disabledDefaultTokens = [...(existing.disabledDefaultTokens ?? [])];
+      const optionalTokens = [...(existing.optionalTokens ?? [])];
+      const optionalSet = new Set(optionalTokens.map((t) => t.toLowerCase()));
+
+      for (const tok of incomingTokens) {
+        const lower = tok.toLowerCase();
+        if (defaultMap.has(lower)) {
+          // Re-enable default token if it was previously disabled
+          const idx = disabledDefaultTokens.findIndex(
+            (d) => d.toLowerCase() === lower
+          );
+          if (idx !== -1) {
+            disabledDefaultTokens.splice(idx, 1);
+          }
+        } else if (!optionalSet.has(lower)) {
+          optionalTokens.push(tok);
+          optionalSet.add(lower);
+        }
+      }
+
+      const rebuilt = rebuildRuleRegex({
+        defaultRegex: existing.defaultRegex ?? null,
+        disabledDefaultTokens,
+        optionalTokens,
+      });
+      const clearUpkeep = disabledDefaultTokens.length === 0;
+
+      this.exec(
+        `UPDATE blocked_apps
+         SET is_enabled = 1,
+             disabled_default_tokens_json = ?,
+             optional_tokens_json = ?,
+             match_window_title_regex = ?,
+             free_until_date = ?,
+             last_upkeep_date = ?
+         WHERE process_name = ?`,
+        [
+          JSON.stringify(disabledDefaultTokens),
+          JSON.stringify(optionalTokens),
+          rebuilt,
+          clearUpkeep ? null : (existing.freeUntilDate ?? null),
+          clearUpkeep ? null : (existing.lastUpkeepDate ?? null),
+          existing.processName,
+        ]
+      );
+      this.save();
+
+      return {
+        ok: true,
+        data: {
+          rules: this.getBlockedApps(),
+          profile: this.getProfile(),
+          message: 'Appended new keyword(s) to existing rule',
+          socksCharged: 0,
+        },
+      };
+    }
+
+    // Brand new rule (FREE)
+    const displayName = input.displayName?.trim() || proc;
+    const regexStr = incomingTokens.length > 0 ? incomingTokens.join('|') : null;
+    this.exec(
+      `INSERT INTO blocked_apps (
+         process_name, display_name, match_window_title_regex, is_enabled,
+         is_default, default_regex, disabled_default_tokens_json,
+         optional_tokens_json, free_until_date, last_upkeep_date
+       ) VALUES (?, ?, ?, 1, 0, NULL, '[]', ?, NULL, NULL)`,
+      [proc, displayName, regexStr, JSON.stringify(incomingTokens)]
+    );
+    this.save();
+
+    return {
+      ok: true,
+      data: {
+        rules: this.getBlockedApps(),
+        profile: this.getProfile(),
+        message: `Added blocking rule for ${displayName}`,
+        socksCharged: 0,
+      },
+    };
+  }
+
+  public mutateBlockedRule(
+    input: RuleMutationInput,
+    todayOverride?: string
+  ): ActionResult<BlockedAppMutationResult> {
+    const proc = input.processName.trim();
+    if (!proc) {
+      return { ok: false, error: 'Process name is required.' };
+    }
+
+    const existingRow = this.queryOne<Record<string, SqlValue>>(
+      'SELECT * FROM blocked_apps WHERE LOWER(process_name) = LOWER(?)',
+      [proc]
+    );
+    if (!existingRow) {
+      return { ok: false, error: `Blocking rule "${proc}" not found.` };
+    }
+
+    const rule = this.mapBlockedAppRow(existingRow);
+    const today = todayOverride || formatLocalDate();
+
+    // --- FREE Actions ---
+    if (input.action === 'enable_rule') {
+      const hasDisabledDefaults = (rule.disabledDefaultTokens ?? []).length > 0;
+      // Never enable a keyword-based default rule with zero active keywords (would block whole browser)
+      if (rule.defaultRegex && !rule.matchWindowTitleRegex) {
+        const rebuilt = rebuildRuleRegex({
+          defaultRegex: rule.defaultRegex,
+          disabledDefaultTokens: [],
+          optionalTokens: rule.optionalTokens ?? [],
+        });
+        this.exec(
+          `UPDATE blocked_apps
+           SET is_enabled = 1,
+               disabled_default_tokens_json = '[]',
+               match_window_title_regex = ?,
+               free_until_date = NULL,
+               last_upkeep_date = NULL
+           WHERE process_name = ?`,
+          [rebuilt, rule.processName]
+        );
+      } else {
+        this.exec(
+          `UPDATE blocked_apps
+           SET is_enabled = 1,
+               free_until_date = ?,
+               last_upkeep_date = ?
+           WHERE process_name = ?`,
+          [
+            hasDisabledDefaults ? (rule.freeUntilDate ?? null) : null,
+            hasDisabledDefaults ? (rule.lastUpkeepDate ?? null) : null,
+            rule.processName,
+          ]
+        );
+      }
+      this.save();
+      return {
+        ok: true,
+        data: {
+          rules: this.getBlockedApps(),
+          profile: this.getProfile(),
+          message: `Enabled ${rule.displayName}.`,
+          socksCharged: 0,
+        },
+      };
+    }
+
+    if (input.action === 'restore_default') {
+      const optionalTokens = rule.optionalTokens ?? [];
+      const rebuilt = rebuildRuleRegex({
+        defaultRegex: rule.defaultRegex ?? null,
+        disabledDefaultTokens: [],
+        optionalTokens,
+      });
+      this.exec(
+        `UPDATE blocked_apps
+         SET is_enabled = 1,
+             disabled_default_tokens_json = '[]',
+             match_window_title_regex = ?,
+             free_until_date = NULL,
+             last_upkeep_date = NULL
+         WHERE process_name = ?`,
+        [rebuilt, rule.processName]
+      );
+      this.save();
+      return {
+        ok: true,
+        data: {
+          rules: this.getBlockedApps(),
+          profile: this.getProfile(),
+          message: `Restored default protection for ${rule.displayName}.`,
+          socksCharged: 0,
+        },
+      };
+    }
+
+    // --- PAID Actions (2,000 Socks) ---
+    const profile = this.getProfile();
+    if (profile.socksBalance < RULE_MUTATION_COST_SOCKS) {
+      return {
+        ok: false,
+        error: 'Need 2,000 Socks to remove or disable a blocking rule.',
+      };
+    }
+
+    if (input.action === 'remove_token') {
+      const targetToken = (input.token ?? '').trim();
+      if (!targetToken) {
+        return { ok: false, error: 'Keyword token is required.' };
+      }
+      const targetLower = targetToken.toLowerCase();
+      const optionalTokens = [...(rule.optionalTokens ?? [])];
+      const optIdx = optionalTokens.findIndex(
+        (t) => t.toLowerCase() === targetLower
+      );
+
+      if (optIdx !== -1) {
+        // Removing an optional token -> 2,000 Socks, NO daily upkeep
+        optionalTokens.splice(optIdx, 1);
+        const rebuilt = rebuildRuleRegex({
+          defaultRegex: rule.defaultRegex ?? null,
+          disabledDefaultTokens: rule.disabledDefaultTokens ?? [],
+          optionalTokens,
+        });
+        this.exec(
+          'UPDATE user_profile SET socks_balance = socks_balance - ? WHERE id = 1',
+          [RULE_MUTATION_COST_SOCKS]
+        );
+        if (rebuilt === null && !rule.isDefault) {
+          // Non-default keyword rule with no remaining keywords -> delete instead of becoming full-app block
+          this.exec('DELETE FROM blocked_apps WHERE process_name = ?', [
+            rule.processName,
+          ]);
+        } else {
+          const nextEnabled = rebuilt === null ? 0 : rule.isEnabled ? 1 : 0;
+          this.exec(
+            `UPDATE blocked_apps
+             SET is_enabled = ?,
+                 optional_tokens_json = ?,
+                 match_window_title_regex = ?
+             WHERE process_name = ?`,
+            [
+              nextEnabled,
+              JSON.stringify(optionalTokens),
+              rebuilt,
+              rule.processName,
+            ]
+          );
+        }
+        this.save();
+        return {
+          ok: true,
+          data: {
+            rules: this.getBlockedApps(),
+            profile: this.getProfile(),
+            message: `Removed optional keyword "${targetToken}" (-2,000 Socks).`,
+            socksCharged: RULE_MUTATION_COST_SOCKS,
+          },
+        };
+      }
+
+      const defaultTokens = splitRegexTokens(rule.defaultRegex);
+      const canonicalDefault = defaultTokens.find(
+        (t) => t.toLowerCase() === targetLower
+      );
+      const disabledDefaults = [...(rule.disabledDefaultTokens ?? [])];
+      const alreadyDisabled = disabledDefaults.some(
+        (t) => t.toLowerCase() === targetLower
+      );
+
+      if (!canonicalDefault || alreadyDisabled) {
+        return {
+          ok: false,
+          error: `Keyword "${targetToken}" was not found in active tokens.`,
+        };
+      }
+
+      // Removing a default token -> 2,000 Socks + 3-day free window + 500/day upkeep
+      disabledDefaults.push(canonicalDefault);
+      const rebuilt = rebuildRuleRegex({
+        defaultRegex: rule.defaultRegex ?? null,
+        disabledDefaultTokens: disabledDefaults,
+        optionalTokens,
+      });
+      const freeUntil = addDaysToDateStr(today, DEFAULT_RULE_FREE_DAYS);
+      // If no active tokens remain on a keyword rule, pause rule so it never falls back to full-app blocking
+      const nextEnabled = rebuilt === null ? 0 : rule.isEnabled ? 1 : 0;
+
+      this.exec(
+        'UPDATE user_profile SET socks_balance = socks_balance - ? WHERE id = 1',
+        [RULE_MUTATION_COST_SOCKS]
+      );
+      this.exec(
+        `UPDATE blocked_apps
+         SET is_enabled = ?,
+             disabled_default_tokens_json = ?,
+             match_window_title_regex = ?,
+             free_until_date = ?,
+             last_upkeep_date = ?
+         WHERE process_name = ?`,
+        [
+          nextEnabled,
+          JSON.stringify(disabledDefaults),
+          rebuilt,
+          freeUntil,
+          today,
+          rule.processName,
+        ]
+      );
+      this.save();
+
+      return {
+        ok: true,
+        data: {
+          rules: this.getBlockedApps(),
+          profile: this.getProfile(),
+          message: `Removed default keyword "${canonicalDefault}" (-2,000 Socks; free for 3 days, then 500 Socks/day).`,
+          socksCharged: RULE_MUTATION_COST_SOCKS,
+        },
+      };
+    }
+
+    if (input.action === 'delete_rule') {
+      this.exec(
+        'UPDATE user_profile SET socks_balance = socks_balance - ? WHERE id = 1',
+        [RULE_MUTATION_COST_SOCKS]
+      );
+
+      if (!rule.isDefault) {
+        this.exec('DELETE FROM blocked_apps WHERE process_name = ?', [
+          rule.processName,
+        ]);
+        this.save();
+        return {
+          ok: true,
+          data: {
+            rules: this.getBlockedApps(),
+            profile: this.getProfile(),
+            message: `Deleted rule "${rule.displayName}" (-2,000 Socks).`,
+            socksCharged: RULE_MUTATION_COST_SOCKS,
+          },
+        };
+      }
+
+      // Deleting a default rule disables it with 3 free days + 500/day upkeep
+      const freeUntil = addDaysToDateStr(today, DEFAULT_RULE_FREE_DAYS);
+      this.exec(
+        `UPDATE blocked_apps
+         SET is_enabled = 0,
+             free_until_date = ?,
+             last_upkeep_date = ?
+         WHERE process_name = ?`,
+        [freeUntil, today, rule.processName]
+      );
+      this.save();
+      return {
+        ok: true,
+        data: {
+          rules: this.getBlockedApps(),
+          profile: this.getProfile(),
+          message: `Disabled default rule "${rule.displayName}" (-2,000 Socks; free for 3 days, then 500 Socks/day).`,
+          socksCharged: RULE_MUTATION_COST_SOCKS,
+        },
+      };
+    }
+
+    // action === 'disable_rule'
+    if (!rule.isEnabled) {
+      return { ok: false, error: 'Rule is already disabled.' };
+    }
+
+    this.exec(
+      'UPDATE user_profile SET socks_balance = socks_balance - ? WHERE id = 1',
+      [RULE_MUTATION_COST_SOCKS]
+    );
+
+    if (rule.isDefault) {
+      const freeUntil = addDaysToDateStr(today, DEFAULT_RULE_FREE_DAYS);
+      this.exec(
+        `UPDATE blocked_apps
+         SET is_enabled = 0,
+             free_until_date = ?,
+             last_upkeep_date = ?
+         WHERE process_name = ?`,
+        [freeUntil, today, rule.processName]
+      );
+    } else {
+      this.exec('UPDATE blocked_apps SET is_enabled = 0 WHERE process_name = ?', [
+        rule.processName,
+      ]);
+    }
+
+    this.save();
+    return {
+      ok: true,
+      data: {
+        rules: this.getBlockedApps(),
+        profile: this.getProfile(),
+        message: rule.isDefault
+          ? `Disabled default rule "${rule.displayName}" (-2,000 Socks; free for 3 days, then 500 Socks/day).`
+          : `Disabled "${rule.displayName}" (-2,000 Socks).`,
+        socksCharged: RULE_MUTATION_COST_SOCKS,
+      },
+    };
+  }
+
+  public applyDailyRuleUpkeep(todayOverride?: string): {
+    totalCharged: number;
+    restoredProcesses: string[];
+  } {
+    const today = todayOverride || formatLocalDate();
+    const rules = this.getBlockedApps();
+    let totalCharged = 0;
+    const restoredProcesses: string[] = [];
+    let mutated = false;
+
+    for (const rule of rules) {
+      if (!rule.freeUntilDate) continue;
+
+      const disabledCount = (rule.disabledDefaultTokens ?? []).length;
+      if (rule.isEnabled && disabledCount === 0) {
+        // Stale upkeep dates on fully active rule -> clean up
+        this.exec(
+          `UPDATE blocked_apps
+           SET free_until_date = NULL, last_upkeep_date = NULL
+           WHERE process_name = ?`,
+          [rule.processName]
+        );
+        mutated = true;
+        continue;
+      }
+
+      if (today <= rule.freeUntilDate) {
+        continue;
+      }
+
+      const baselineDate =
+        rule.lastUpkeepDate && rule.lastUpkeepDate > rule.freeUntilDate
+          ? rule.lastUpkeepDate
+          : rule.freeUntilDate;
+
+      const overdueDays = diffDaysBetweenDateStrs(baselineDate, today);
+      if (overdueDays <= 0) {
+        continue;
+      }
+
+      const cost = overdueDays * DAILY_RULE_UPKEEP_SOCKS;
+      const profile = this.getProfile();
+
+      if (profile.socksBalance >= cost) {
+        this.exec(
+          'UPDATE user_profile SET socks_balance = socks_balance - ? WHERE id = 1',
+          [cost]
+        );
+        this.exec(
+          'UPDATE blocked_apps SET last_upkeep_date = ? WHERE process_name = ?',
+          [today, rule.processName]
+        );
+        totalCharged += cost;
+        mutated = true;
+      } else {
+        // Insufficient Socks -> auto-restore default rule cleanly
+        const rebuilt = rebuildRuleRegex({
+          defaultRegex: rule.defaultRegex ?? null,
+          disabledDefaultTokens: [],
+          optionalTokens: rule.optionalTokens ?? [],
+        });
+        this.exec(
+          `UPDATE blocked_apps
+           SET is_enabled = 1,
+               disabled_default_tokens_json = '[]',
+               match_window_title_regex = ?,
+               free_until_date = NULL,
+               last_upkeep_date = NULL
+           WHERE process_name = ?`,
+          [rebuilt, rule.processName]
+        );
+        restoredProcesses.push(rule.processName);
+        mutated = true;
+      }
+    }
+
+    if (mutated) {
+      this.save();
+    }
+
+    return { totalCharged, restoredProcesses };
   }
 
   // --------------------------------------------------------------------------
@@ -1189,6 +1940,208 @@ export class DatabaseService {
   }
 
   // --------------------------------------------------------------------------
+  // 3D Forest Garden (Trees, Supplies, Focus Growth & Daily Hydration Tick)
+  // --------------------------------------------------------------------------
+
+  public getForestTrees(): PlantedTree[] {
+    return this.queryAll<Record<string, SqlValue>>(
+      `SELECT plot_id, species_id, growth_xp, hydration, fertilized, last_cared_date, planted_at
+       FROM forest_trees
+       ORDER BY plot_id ASC`
+    ).map((r) => {
+      const growthXp = Math.max(0, Number(r.growth_xp ?? 0));
+      return {
+        plotId: String(r.plot_id),
+        speciesId: String(r.species_id) as TreeSpeciesId,
+        growthXp,
+        stage: computeTreeStage(growthXp),
+        hydration: Math.max(0, Math.min(100, Number(r.hydration ?? 85))),
+        fertilized: Number(r.fertilized ?? 0) === 1,
+        lastCaredDate: String(r.last_cared_date),
+        plantedAt: String(r.planted_at),
+      };
+    });
+  }
+
+  public getForestSupplies(): ForestSupplies {
+    const row = this.queryOne<Record<string, SqlValue>>(
+      'SELECT water_drops, fertilizer_bags FROM forest_supplies WHERE id = 1'
+    );
+    if (!row) {
+      this.exec(
+        'INSERT OR IGNORE INTO forest_supplies (id, water_drops, fertilizer_bags) VALUES (1, 3, 1)'
+      );
+      this.save();
+      return { waterDrops: 3, fertilizerBags: 1 };
+    }
+    return {
+      waterDrops: Math.max(0, Number(row.water_drops ?? 0)),
+      fertilizerBags: Math.max(0, Number(row.fertilizer_bags ?? 0)),
+    };
+  }
+
+  public plantForestTree(
+    plotId: string,
+    speciesId: TreeSpeciesId,
+    costSocks: number,
+    todayOverride?: string
+  ): { ok: boolean; error?: string } {
+    const cleanPlot = plotId.trim();
+    if (!cleanPlot) {
+      return { ok: false, error: 'Plot ID is required.' };
+    }
+    const existing = this.queryOne(
+      'SELECT plot_id FROM forest_trees WHERE plot_id = ?',
+      [cleanPlot]
+    );
+    if (existing) {
+      return { ok: false, error: 'This plot already has a planted tree.' };
+    }
+
+    const safeCost = Math.max(0, Math.floor(costSocks));
+    const profile = this.getProfile();
+    if (profile.socksBalance < safeCost) {
+      return { ok: false, error: 'Insufficient Socks balance to plant tree.' };
+    }
+
+    const today = todayOverride || formatLocalDate();
+    this.exec(
+      'UPDATE user_profile SET socks_balance = socks_balance - ? WHERE id = 1',
+      [safeCost]
+    );
+    this.exec(
+      `INSERT INTO forest_trees (plot_id, species_id, growth_xp, hydration, fertilized, last_cared_date)
+       VALUES (?, ?, 0, 85, 0, ?)`,
+      [cleanPlot, speciesId, today]
+    );
+    this.save();
+    return { ok: true };
+  }
+
+  public buyForestSupply(
+    supplyType: ForestSupplyType,
+    quantity: number,
+    costSocks: number
+  ): { ok: boolean; error?: string } {
+    const qty = Math.max(1, Math.floor(quantity));
+    const safeCost = Math.max(0, Math.floor(costSocks));
+    const profile = this.getProfile();
+    if (profile.socksBalance < safeCost) {
+      return { ok: false, error: 'Insufficient Socks balance to buy supply.' };
+    }
+
+    this.getForestSupplies();
+    const col = supplyType === 'fertilizer' ? 'fertilizer_bags' : 'water_drops';
+    this.exec(
+      'UPDATE user_profile SET socks_balance = socks_balance - ? WHERE id = 1',
+      [safeCost]
+    );
+    this.exec(`UPDATE forest_supplies SET ${col} = ${col} + ? WHERE id = 1`, [
+      qty,
+    ]);
+    this.save();
+    return { ok: true };
+  }
+
+  public careForForestTree(
+    plotId: string,
+    action: ForestCareAction,
+    todayOverride?: string
+  ): { ok: boolean; error?: string } {
+    const cleanPlot = plotId.trim();
+    const existing = this.queryOne<Record<string, SqlValue>>(
+      'SELECT * FROM forest_trees WHERE plot_id = ?',
+      [cleanPlot]
+    );
+    if (!existing) {
+      return { ok: false, error: 'No tree is planted in this plot.' };
+    }
+
+    const supplies = this.getForestSupplies();
+    const today = todayOverride || formatLocalDate();
+
+    if (action === 'water') {
+      if (supplies.waterDrops < 1) {
+        return { ok: false, error: 'Out of Water Drops. Buy more in the supply shop.' };
+      }
+      const nextHydration = Math.min(100, Number(existing.hydration ?? 85) + 25);
+      const nextXp = Number(existing.growth_xp ?? 0) + 20;
+      this.exec(
+        'UPDATE forest_supplies SET water_drops = water_drops - 1 WHERE id = 1'
+      );
+      this.exec(
+        `UPDATE forest_trees
+         SET hydration = ?, growth_xp = ?, last_cared_date = ?
+         WHERE plot_id = ?`,
+        [nextHydration, nextXp, today, cleanPlot]
+      );
+      this.save();
+      return { ok: true };
+    }
+
+    // action === 'fertilize'
+    if (supplies.fertilizerBags < 1) {
+      return { ok: false, error: 'Out of Fertilizer Bags. Buy more in the supply shop.' };
+    }
+    const nextXp = Number(existing.growth_xp ?? 0) + 45;
+    this.exec(
+      'UPDATE forest_supplies SET fertilizer_bags = fertilizer_bags - 1 WHERE id = 1'
+    );
+    this.exec(
+      `UPDATE forest_trees
+       SET fertilized = 1, growth_xp = ?, last_cared_date = ?
+       WHERE plot_id = ?`,
+      [nextXp, today, cleanPlot]
+    );
+    this.save();
+    return { ok: true };
+  }
+
+  public addFocusForestGrowth(actualMinutes: number): number {
+    if (actualMinutes < 10) return 0;
+    const trees = this.getForestTrees();
+    if (trees.length === 0) return 0;
+    this.exec('UPDATE forest_trees SET growth_xp = growth_xp + 10');
+    this.save();
+    return trees.length;
+  }
+
+  public applyDailyForestTick(todayOverride?: string): number {
+    const today = todayOverride || formatLocalDate();
+    const lastTick = this.getSetting<string | null>('last_forest_tick_date', null);
+    if (lastTick === today) {
+      return 0;
+    }
+
+    const trees = this.getForestTrees();
+    let updatedCount = 0;
+
+    for (const tree of trees) {
+      if (tree.lastCaredDate >= today) continue;
+      const baseline =
+        lastTick && lastTick > tree.lastCaredDate ? lastTick : tree.lastCaredDate;
+      const elapsedDays = Math.max(1, diffDaysBetweenDateStrs(baseline, today));
+      const nextHydration = Math.max(15, tree.hydration - 10 * elapsedDays);
+      if (nextHydration !== tree.hydration) {
+        this.exec(
+          'UPDATE forest_trees SET hydration = ? WHERE plot_id = ?',
+          [nextHydration, tree.plotId]
+        );
+        updatedCount += 1;
+      }
+    }
+
+    this.exec(
+      `INSERT INTO app_settings (key, value_json)
+       VALUES ('last_forest_tick_date', ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
+      [JSON.stringify(today)]
+    );
+    this.save();
+    return updatedCount;
+  }
+
+  // --------------------------------------------------------------------------
   // App Settings & Bootstrap
   // --------------------------------------------------------------------------
 
@@ -1263,6 +2216,8 @@ export class DatabaseService {
     activeFocus: FocusTickPayload = IDLE_FOCUS_TICK,
     defaultMusicFolder: string = this.paths.defaultMusicDir
   ): BootstrapState {
+    this.applyDailyRuleUpkeep();
+    this.applyDailyForestTick();
     return {
       profile: this.getProfile(),
       unlockedRooms: this.getUnlockedRooms(),
@@ -1273,6 +2228,8 @@ export class DatabaseService {
       blockedApps: this.getBlockedApps(),
       musicPresets: this.getMusicPresets(),
       soundscapePresets: this.getSoundscapePresets(),
+      forestTrees: this.getForestTrees(),
+      forestSupplies: this.getForestSupplies(),
       settings: this.getSettings(),
       activeFocus,
       isPortable: this.paths.isPortable,
@@ -1301,6 +2258,8 @@ export class DatabaseService {
         custom_music_presets: this.queryAll('SELECT * FROM custom_music_presets'),
         soundscape_presets: this.queryAll('SELECT * FROM soundscape_presets'),
         app_settings: this.queryAll('SELECT * FROM app_settings'),
+        forest_trees: this.queryAll('SELECT * FROM forest_trees'),
+        forest_supplies: this.queryAll('SELECT * FROM forest_supplies'),
       },
     };
     return JSON.stringify(payload, null, 2);
@@ -1330,6 +2289,8 @@ export class DatabaseService {
       'custom_music_presets',
       'soundscape_presets',
       'app_settings',
+      'forest_trees',
+      'forest_supplies',
       'user_profile',
     ] as const;
 
@@ -1345,6 +2306,8 @@ export class DatabaseService {
       'custom_music_presets',
       'soundscape_presets',
       'app_settings',
+      'forest_trees',
+      'forest_supplies',
     ];
 
     db.run('BEGIN TRANSACTION');

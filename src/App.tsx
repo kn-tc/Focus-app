@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   Flame,
+  Globe,
   HeartHandshake,
   Home,
   Lock,
@@ -18,6 +19,7 @@ import {
   SkipForward,
   Sparkles,
   Square,
+  Trees,
   Volume2,
   VolumeX,
   Wind,
@@ -25,15 +27,22 @@ import {
 } from 'lucide-react';
 import { CustomTitleBar } from './components/CustomTitleBar';
 import { RoomCanvas } from './components/diorama/RoomCanvas';
+import {
+  Forest3DCanvas,
+  type ForestCareBurst,
+} from './components/diorama/Forest3DCanvas';
 import { SoundMixerPopover } from './components/audio/SoundMixerPopover';
 import { FocusSetupSheet } from './components/sheets/FocusSetupSheet';
+import { ForestGardenSheet } from './components/sheets/ForestGardenSheet';
 import { ShopDecorateSheet } from './components/sheets/ShopDecorateSheet';
 import { WardrobeSheet } from './components/sheets/WardrobeSheet';
 import { StatsModal } from './components/sheets/StatsModal';
 import { SettingsModal } from './components/sheets/SettingsModal';
+import { LicenseComplianceNotice } from './components/LicenseComplianceNotice';
 import { MiniWidgetView } from './components/mini/MiniWidgetView';
 import { ShieldOverlayView } from './components/shield/ShieldOverlayView';
 import { ROOMS, getRoomById } from './data/catalog';
+import { localizeRoomName, useT } from './core/i18n';
 import { soundEngine } from './core/soundEngine';
 import { isElectronRuntime } from './core/platformBridge';
 import { useFocusStore } from './core/store';
@@ -72,6 +81,7 @@ function formatClock(seconds: number): string {
 }
 
 const MainShellView: React.FC = () => {
+  const { lang, t } = useT();
   const {
     isLoading,
     error,
@@ -79,6 +89,8 @@ const MainShellView: React.FC = () => {
     unlockedRooms,
     placements,
     focusTags,
+    forestTrees,
+    systemTheme,
     settings,
     localTracks,
     focus,
@@ -95,6 +107,10 @@ const MainShellView: React.FC = () => {
   } = useFocusStore();
 
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [selectedPlotId, setSelectedPlotId] = useState<string | null>(null);
+  const [lastCareBurst, setLastCareBurst] = useState<ForestCareBurst | null>(
+    null
+  );
   const [isBreakBreathing, setIsBreakBreathing] = useState(false);
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
@@ -307,7 +323,14 @@ const MainShellView: React.FC = () => {
       : focus.remainingSeconds;
 
   const toggleSheet = (
-    target: 'focus' | 'shop' | 'wardrobe' | 'stats' | 'settings' | 'sound'
+    target:
+      | 'focus'
+      | 'shop'
+      | 'wardrobe'
+      | 'stats'
+      | 'settings'
+      | 'sound'
+      | 'forest'
   ) => {
     setRoomMenuOpen(false);
     setActiveSheet(activeSheet === target ? 'none' : target);
@@ -315,34 +338,59 @@ const MainShellView: React.FC = () => {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-cream text-espresso">
-      {/* Full-viewport Cozy Diorama Stage (100% edge-to-edge) */}
+      {/* Full-viewport Cozy Diorama / 3D Forest Stage (100% edge-to-edge) */}
       <main className="relative h-full w-full overflow-hidden bg-cream">
-        {/* Diorama Background Canvas */}
+        {/* Background Canvas (3D Forest WebGL vs 2D Cozy Room) */}
         <div className="absolute inset-0">
-          <RoomCanvas
-            roomId={currentRoomId}
-            placements={placements}
-            beanState={beanState}
-            knittingProgress={knittingProgress}
-            equippedSkinId={profile?.equippedSkinId ?? 'skin_pinto'}
-            equippedHeadId={profile?.equippedHeadId ?? null}
-            equippedFaceId={profile?.equippedFaceId ?? null}
-            equippedBodyId={profile?.equippedBodyId ?? null}
-            decorateMode={activeSheet === 'shop'}
-            selectedSlotId={selectedSlotId}
-            onSelectSlot={(slotId) => setSelectedSlotId(slotId)}
-            isBreakBreathing={focus.phase === 'BREAK' && isBreakBreathing}
-            ecoPaused={Boolean(settings.ecoIdleEnabled && isDocHidden)}
-            circadianOverride={settings.circadianOverride}
-            className="h-full w-full"
-          />
+          {currentRoomId === 'forest_3d' ? (
+            <Forest3DCanvas
+              trees={forestTrees}
+              selectedPlotId={selectedPlotId}
+              onSelectPlot={(plotId) => {
+                setSelectedPlotId(plotId);
+                if (activeSheet !== 'forest') {
+                  setActiveSheet('forest');
+                }
+              }}
+              weatherEffect={settings.roomBackgroundTheme}
+              circadianOverride={settings.circadianOverride}
+              systemIsDark={systemTheme.isDark}
+              systemSyncBackground={settings.systemSyncBackground}
+              vfxQuality={settings.vfxQuality ?? 'standard'}
+              ecoPaused={Boolean(settings.ecoIdleEnabled && isDocHidden)}
+              lastCareBurst={lastCareBurst}
+              className="h-full w-full"
+            />
+          ) : (
+            <RoomCanvas
+              roomId={currentRoomId}
+              placements={placements}
+              beanState={beanState}
+              knittingProgress={knittingProgress}
+              equippedSkinId={profile?.equippedSkinId ?? 'skin_pinto'}
+              equippedHeadId={profile?.equippedHeadId ?? null}
+              equippedFaceId={profile?.equippedFaceId ?? null}
+              equippedBodyId={profile?.equippedBodyId ?? null}
+              decorateMode={activeSheet === 'shop'}
+              selectedSlotId={selectedSlotId}
+              onSelectSlot={(slotId) => setSelectedSlotId(slotId)}
+              isBreakBreathing={focus.phase === 'BREAK' && isBreakBreathing}
+              ecoPaused={Boolean(settings.ecoIdleEnabled && isDocHidden)}
+              circadianOverride={settings.circadianOverride}
+              weatherEffect={settings.roomBackgroundTheme}
+              vfxQuality={settings.vfxQuality ?? 'standard'}
+              systemIsDark={systemTheme.isDark}
+              systemSyncBackground={settings.systemSyncBackground}
+              className="h-full w-full"
+            />
+          )}
         </div>
 
         {/* Floating Transparent Title Bar Overlay */}
         <CustomTitleBar
           subtitle={
             profile
-              ? `${profile.beanName} • ${currentRoomDef.name}`
+              ? `${profile.beanName} • ${localizeRoomName(currentRoomDef.id, currentRoomDef.name, lang)}`
               : undefined
           }
         />
@@ -351,7 +399,7 @@ const MainShellView: React.FC = () => {
         {isLoading && (
           <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-cream/65 backdrop-blur-xs">
             <div className="rounded-2xl border border-oak bg-cream px-5 py-3 font-display text-sm font-bold text-espresso shadow-md">
-              Warming up your cozy study room...
+              {t.warmingUpRoom}
             </div>
           </div>
         )}
@@ -366,11 +414,11 @@ const MainShellView: React.FC = () => {
           {/* Left Balances, Streak & Room Selector */}
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
             <div
-              title="Socks Balance (1 focused minute = 1 Sock + streak bonus)"
+              title={t.socksTooltip}
               className="flex items-center gap-1.5 rounded-2xl border border-oak/90 bg-cream/92 px-3 py-1.5 shadow-sm backdrop-blur-sm"
             >
               <span className="text-[11px] font-bold uppercase tracking-wider text-mocha">
-                Socks
+                {t.socks}
               </span>
               <span className="font-display text-sm font-bold tabular-nums text-espresso">
                 {profile?.socksBalance ?? 0}
@@ -378,11 +426,11 @@ const MainShellView: React.FC = () => {
             </div>
 
             <div
-              title="Scarves Balance (Deep Work Mastery: 1 Scarf per 45m block)"
+              title={t.scarvesTooltip}
               className="flex items-center gap-1.5 rounded-2xl border border-oak/90 bg-cream/92 px-3 py-1.5 shadow-sm backdrop-blur-sm"
             >
               <span className="text-[11px] font-bold uppercase tracking-wider text-mocha">
-                Scarves
+                {t.scarves}
               </span>
               <span className="font-display text-sm font-bold tabular-nums text-terracotta">
                 {profile?.scarvesBalance ?? 0}
@@ -390,7 +438,7 @@ const MainShellView: React.FC = () => {
             </div>
 
             <div
-              title="Daily Focus Streak (+10% Socks/day, max +50%)"
+              title={t.streakTooltip}
               className="flex items-center gap-1.5 rounded-2xl border border-oak/90 bg-cream/92 px-3 py-1.5 shadow-sm backdrop-blur-sm"
             >
               <Flame className="h-3.5 w-3.5 text-terracotta" />
@@ -406,8 +454,14 @@ const MainShellView: React.FC = () => {
                 onClick={() => setRoomMenuOpen((v) => !v)}
                 className="flex items-center gap-1.5 rounded-2xl border border-oak/90 bg-cream/92 px-3 py-1.5 text-xs font-bold text-espresso shadow-sm backdrop-blur-sm transition-colors hover:bg-cream-soft"
               >
-                <Home className="h-3.5 w-3.5 text-sage-dark" />
-                <span>{currentRoomDef.name}</span>
+                {currentRoomId === 'forest_3d' ? (
+                  <Trees className="h-3.5 w-3.5 text-sage-dark" />
+                ) : (
+                  <Home className="h-3.5 w-3.5 text-sage-dark" />
+                )}
+                <span>
+                  {localizeRoomName(currentRoomDef.id, currentRoomDef.name, lang)}
+                </span>
                 <ChevronDown className="h-3.5 w-3.5 text-mocha" />
               </button>
 
@@ -418,7 +472,7 @@ const MainShellView: React.FC = () => {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -4, scale: 0.98 }}
                     transition={{ duration: 0.14 }}
-                    className="absolute left-0 mt-1.5 w-52 overflow-hidden rounded-2xl border border-oak bg-cream/98 p-1.5 shadow-xl backdrop-blur-md"
+                    className="absolute left-0 mt-1.5 max-h-72 w-56 overflow-y-auto rounded-2xl border border-oak bg-cream/98 p-1.5 shadow-xl backdrop-blur-md"
                   >
                     {ROOMS.map((room) => {
                       const isUnlocked = unlockedRoomIds.has(room.id);
@@ -442,18 +496,20 @@ const MainShellView: React.FC = () => {
                           }`}
                         >
                           <span className="flex items-center gap-2">
-                            {isUnlocked ? (
+                            {room.id === 'forest_3d' ? (
+                              <Trees className="h-3.5 w-3.5 text-sage-dark" />
+                            ) : isUnlocked ? (
                               <Home className="h-3.5 w-3.5 text-sage-dark" />
                             ) : (
                               <Lock className="h-3.5 w-3.5 text-mocha/70" />
                             )}
-                            {room.name}
+                            {localizeRoomName(room.id, room.name, lang)}
                           </span>
                           {isCurrent ? (
                             <Check className="h-3.5 w-3.5 text-sage-dark" />
                           ) : !isUnlocked ? (
                             <span className="text-[10px] font-semibold text-terracotta">
-                              {room.unlockCostSocks} Socks
+                              {room.unlockCostSocks.toLocaleString()} {t.socks}
                             </span>
                           ) : null}
                         </button>
@@ -465,12 +521,24 @@ const MainShellView: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Quick Actions (Sound, Stats, Settings, Mini Mode) */}
+          {/* Right Quick Actions (EN/VI, Sound, Stats, Settings, Mini Mode) */}
           <div className="pointer-events-auto flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() =>
+                void updateSettings({ language: lang === 'en' ? 'vi' : 'en' })
+              }
+              title={t.languageToggle}
+              className="flex items-center gap-1 rounded-2xl border border-oak/90 bg-cream/92 px-2.5 py-1.5 text-[11px] font-extrabold tracking-wide text-espresso shadow-sm backdrop-blur-sm transition-colors hover:bg-cream-soft"
+            >
+              <Globe className="h-3.5 w-3.5 text-sage-dark" />
+              <span>{lang === 'vi' ? 'VI' : 'EN'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => toggleSheet('sound')}
-              title="Acoustic & Music Mixer"
+              title={t.sound}
               className={`relative flex items-center gap-1.5 rounded-2xl border px-3 py-1.5 text-xs font-bold shadow-sm backdrop-blur-sm transition-colors ${
                 activeSheet === 'sound'
                   ? 'border-terracotta bg-terracotta text-white'
@@ -482,7 +550,7 @@ const MainShellView: React.FC = () => {
               ) : (
                 <Volume2 className="h-3.5 w-3.5" />
               )}
-              <span>Sound</span>
+              <span>{t.sound}</span>
               {hasAnySoundActive && activeSheet !== 'sound' && (
                 <span className="h-2 w-2 rounded-full bg-sage-dark" />
               )}
@@ -491,7 +559,7 @@ const MainShellView: React.FC = () => {
             <button
               type="button"
               onClick={() => toggleSheet('stats')}
-              title="Deep Work Analytics"
+              title={t.analytics}
               className={`flex items-center gap-1.5 rounded-2xl border px-3 py-1.5 text-xs font-bold shadow-sm backdrop-blur-sm transition-colors ${
                 activeSheet === 'stats'
                   ? 'border-sage-dark bg-sage text-white'
@@ -499,13 +567,13 @@ const MainShellView: React.FC = () => {
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5" />
-              <span>Analytics</span>
+              <span>{t.analytics}</span>
             </button>
 
             <button
               type="button"
               onClick={() => toggleSheet('settings')}
-              title="Settings, Deep Focus Shield & Backup"
+              title={t.settings}
               className={`flex h-8 w-8 items-center justify-center rounded-2xl border shadow-sm backdrop-blur-sm transition-colors ${
                 activeSheet === 'settings'
                   ? 'border-espresso bg-espresso text-cream'
@@ -519,7 +587,7 @@ const MainShellView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void toggleMiniMode(true)}
-                title="Switch to Always-on-Top Mini Focus Widget"
+                title={t.miniMode}
                 className="flex h-8 w-8 items-center justify-center rounded-2xl border border-oak/90 bg-cream/92 text-espresso shadow-sm backdrop-blur-sm transition-colors hover:bg-cream-soft"
               >
                 <PictureInPicture2 className="h-3.5 w-3.5" />
@@ -551,7 +619,7 @@ const MainShellView: React.FC = () => {
                   }`}
                 >
                   <Shirt className="h-4 w-4" />
-                  <span>Wardrobe</span>
+                  <span>{t.wardrobe}</span>
                 </button>
 
                 <button
@@ -560,21 +628,36 @@ const MainShellView: React.FC = () => {
                   className="flex items-center gap-2 rounded-2xl bg-terracotta px-7 py-2.5 font-display text-base font-bold text-white shadow-md transition-transform hover:scale-[1.02] hover:bg-terracotta-dark active:scale-[0.98]"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  <span>Focus</span>
+                  <span>{t.focus}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => toggleSheet('shop')}
-                  className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold transition-colors ${
-                    activeSheet === 'shop'
-                      ? 'bg-oak/80 text-espresso'
-                      : 'text-mocha hover:bg-oak/45 hover:text-espresso'
-                  }`}
-                >
-                  <ShoppingBag className="h-4 w-4" />
-                  <span>Shop / Decorate</span>
-                </button>
+                {currentRoomId === 'forest_3d' ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleSheet('forest')}
+                    className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                      activeSheet === 'forest'
+                        ? 'bg-sage/30 text-espresso'
+                        : 'text-mocha hover:bg-oak/45 hover:text-espresso'
+                    }`}
+                  >
+                    <Trees className="h-4 w-4 text-sage-dark" />
+                    <span>{t.forest3d}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleSheet('shop')}
+                    className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                      activeSheet === 'shop'
+                        ? 'bg-oak/80 text-espresso'
+                        : 'text-mocha hover:bg-oak/45 hover:text-espresso'
+                    }`}
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    <span>{t.shopDecorate}</span>
+                  </button>
+                )}
               </motion.footer>
             )}
 
@@ -597,7 +680,7 @@ const MainShellView: React.FC = () => {
                     <div className="flex flex-col gap-0.5">
                       <div className="flex items-center gap-1.5">
                         <span className="rounded-full bg-terracotta/15 px-2 py-0.5 text-[11px] font-bold text-terracotta-dark">
-                          {focus.mode === 'FLOWTIME' ? 'Flowtime' : 'Countdown'}
+                          {focus.mode === 'FLOWTIME' ? t.flowtime : t.countdown}
                         </span>
                         {activeFocusTag && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-oak/80 bg-cream-soft px-2 py-0.5 text-[11px] font-bold text-espresso">
@@ -636,7 +719,7 @@ const MainShellView: React.FC = () => {
                         className="flex items-center gap-1.5 rounded-xl bg-terracotta px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-terracotta-dark"
                       >
                         <Check className="h-3.5 w-3.5" />
-                        <span>Finish</span>
+                        <span>{t.finishFlow}</span>
                       </button>
                     )}
 
@@ -647,7 +730,7 @@ const MainShellView: React.FC = () => {
                         className="flex items-center gap-1 rounded-xl border border-oak bg-cream-soft px-3 py-1.5 text-xs font-bold text-mocha transition-colors hover:bg-oak/60 hover:text-espresso"
                       >
                         <X className="h-3.5 w-3.5" />
-                        <span>Cancel (Grace)</span>
+                        <span>{t.cancelGrace}</span>
                       </button>
                     ) : (
                       <>
@@ -655,11 +738,11 @@ const MainShellView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void cancelSession('MINDFUL_ABORT')}
-                            title="Emergency stop once per day without breaking your streak"
+                            title={t.mindfulAbortTooltip}
                             className="flex items-center gap-1 rounded-xl border border-sage/60 bg-sage/15 px-3 py-1.5 text-xs font-bold text-sage-dark transition-colors hover:bg-sage/25"
                           >
                             <HeartHandshake className="h-3.5 w-3.5" />
-                            <span>Mindful Abort</span>
+                            <span>{t.mindfulAbort}</span>
                           </button>
                         )}
 
@@ -674,7 +757,7 @@ const MainShellView: React.FC = () => {
                             className="flex items-center gap-1 rounded-xl bg-terracotta px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-terracotta-dark"
                           >
                             <Square className="h-3 w-3 fill-current" />
-                            <span>Confirm Give Up</span>
+                            <span>{t.confirmGiveUp}</span>
                           </button>
                         ) : (
                           <button
@@ -683,7 +766,7 @@ const MainShellView: React.FC = () => {
                             className="flex items-center gap-1 rounded-xl border border-oak bg-cream-soft px-3 py-1.5 text-xs font-bold text-mocha transition-colors hover:border-terracotta/50 hover:text-terracotta-dark"
                           >
                             <Square className="h-3 w-3" />
-                            <span>Give Up</span>
+                            <span>{t.giveUp}</span>
                           </button>
                         )}
                       </>
@@ -717,16 +800,16 @@ const MainShellView: React.FC = () => {
                   </span>
                   <div>
                     <p className="font-display text-sm font-bold text-espresso">
-                      Restorative Break
+                      {t.restorativeBreak}
                     </p>
                     <p className="text-xs font-semibold text-mocha">
                       {focus.socksPreview > 0
-                        ? `Earned +${focus.socksPreview} Socks${
+                        ? `+${focus.socksPreview} ${t.socks}${
                             focus.scarvesPreview > 0
-                              ? ` & +${focus.scarvesPreview} Scarf`
+                              ? ` & +${focus.scarvesPreview} ${t.scarves}`
                               : ''
                           }`
-                        : 'Rest your eyes and let your mind settle'}
+                        : t.breakRestHint}
                     </p>
                   </div>
                 </div>
@@ -742,7 +825,9 @@ const MainShellView: React.FC = () => {
                     }`}
                   >
                     <Wind className="h-3.5 w-3.5" />
-                    <span>{isBreakBreathing ? 'Stop Breathing' : '4-4-6 Breathing'}</span>
+                    <span>
+                      {isBreakBreathing ? t.stopBreathing : t.breathing446}
+                    </span>
                   </button>
 
                   <button
@@ -751,7 +836,7 @@ const MainShellView: React.FC = () => {
                     className="flex items-center gap-1 rounded-xl border border-oak bg-cream-soft px-3.5 py-2 text-xs font-bold text-mocha transition-colors hover:bg-oak/60 hover:text-espresso"
                   >
                     <SkipForward className="h-3.5 w-3.5" />
-                    <span>Skip Break</span>
+                    <span>{t.skipBreak}</span>
                   </button>
                 </div>
               </motion.section>
@@ -781,13 +866,13 @@ const MainShellView: React.FC = () => {
                     <div>
                       <h2 className="font-display text-lg font-bold text-espresso">
                         {focus.phase === 'COMPLETED'
-                          ? 'Cozy focus complete!'
-                          : 'Session interrupted'}
+                          ? t.completedTitle
+                          : t.failedTitle}
                       </h2>
                       <p className="text-xs font-semibold text-mocha">
                         {focus.phase === 'COMPLETED'
-                          ? 'Bean finished knitting your cozy reward.'
-                          : 'No streak lost — take a breath and try again when ready.'}
+                          ? t.completedSubtitle
+                          : t.failedSubtitle}
                       </p>
                     </div>
                   </div>
@@ -796,7 +881,7 @@ const MainShellView: React.FC = () => {
                     type="button"
                     onClick={() => void skipBreak()}
                     className="flex h-7 w-7 items-center justify-center rounded-full text-mocha hover:bg-oak/50 hover:text-espresso"
-                    aria-label="Dismiss summary"
+                    aria-label={t.dismiss}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -805,7 +890,7 @@ const MainShellView: React.FC = () => {
                 <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-2xl border border-oak/80 bg-cream-soft px-3 py-2 text-center">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-mocha">
-                      Socks
+                      {t.socks}
                     </div>
                     <div className="font-display text-base font-bold text-espresso">
                       +{focus.phase === 'COMPLETED' ? focus.socksPreview : 0}
@@ -813,7 +898,7 @@ const MainShellView: React.FC = () => {
                   </div>
                   <div className="rounded-2xl border border-oak/80 bg-cream-soft px-3 py-2 text-center">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-mocha">
-                      Scarves
+                      {t.scarves}
                     </div>
                     <div className="font-display text-base font-bold text-terracotta">
                       +{focus.phase === 'COMPLETED' ? focus.scarvesPreview : 0}
@@ -821,7 +906,7 @@ const MainShellView: React.FC = () => {
                   </div>
                   <div className="rounded-2xl border border-oak/80 bg-cream-soft px-3 py-2 text-center">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-mocha">
-                      Integrity
+                      {t.integrity}
                     </div>
                     <div className="font-display text-base font-bold text-sage-dark">
                       {focus.currentIntegrityScore}%
@@ -835,7 +920,7 @@ const MainShellView: React.FC = () => {
                     onClick={() => void skipBreak()}
                     className="rounded-xl border border-oak bg-cream-soft px-4 py-2 text-xs font-bold text-mocha transition-colors hover:bg-oak/50 hover:text-espresso"
                   >
-                    Dismiss
+                    {t.dismiss}
                   </button>
                   <button
                     type="button"
@@ -845,7 +930,7 @@ const MainShellView: React.FC = () => {
                     }}
                     className="rounded-xl bg-terracotta px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-terracotta-dark"
                   >
-                    {focus.phase === 'COMPLETED' ? 'Start Another Session' : 'Try Again'}
+                    {focus.phase === 'COMPLETED' ? t.startAnother : t.tryAgain}
                   </button>
                 </div>
               </motion.section>
@@ -860,9 +945,20 @@ const MainShellView: React.FC = () => {
           selectedSlotId={selectedSlotId}
           onSelectSlot={setSelectedSlotId}
         />
+        <ForestGardenSheet
+          selectedPlotId={selectedPlotId}
+          onSelectPlot={setSelectedPlotId}
+          onCareBurst={(plotId, kind) =>
+            setLastCareBurst({ plotId, kind, ts: Date.now() })
+          }
+        />
         <WardrobeSheet />
         <StatsModal />
         <SettingsModal />
+        <LicenseComplianceNotice
+          isReady={!isLoading}
+          blockedByOtherModal={showPermissionModal}
+        />
 
         {/* First-Launch Windows System Access Prompt (Option A) */}
         <AnimatePresence>
@@ -881,12 +977,10 @@ const MainShellView: React.FC = () => {
                   </div>
                   <div>
                     <h2 className="font-display text-base font-bold text-espresso">
-                      Windows System Access for Deep Focus
+                      {t.systemAccessModalTitle}
                     </h2>
                     <p className="mt-1 text-xs leading-relaxed text-mocha">
-                      To reliably detect distraction apps and show the Shield
-                      Overlay above elevated Windows apps and games, Cozy Focus
-                      recommends running with Windows Administrator access.
+                      {t.systemAccessModalBody}
                     </p>
                   </div>
                 </div>
@@ -904,7 +998,7 @@ const MainShellView: React.FC = () => {
                     onClick={() => void handleContinueStandardMode()}
                     className="rounded-xl border border-oak bg-cream-soft px-3.5 py-2 text-xs font-bold text-mocha transition-colors hover:bg-oak/40 hover:text-espresso disabled:opacity-55"
                   >
-                    Continue in Standard Mode
+                    {t.continueStandardMode}
                   </button>
                   <button
                     type="button"
@@ -912,9 +1006,7 @@ const MainShellView: React.FC = () => {
                     onClick={() => void handleGrantSystemAccess()}
                     className="rounded-xl bg-terracotta px-4 py-2 font-display text-xs font-bold text-white shadow-xs transition-colors hover:bg-terracotta-dark disabled:opacity-55"
                   >
-                    {permissionBusy
-                      ? 'Requesting UAC…'
-                      : 'Grant System Access (Recommended)'}
+                    {permissionBusy ? t.requestingUac : t.grantSystemAccessBtn}
                   </button>
                 </div>
               </motion.div>
@@ -933,6 +1025,7 @@ export const App: React.FC = () => {
   const bootstrap = useFocusStore((s) => s.bootstrap);
   const setFocusTick = useFocusStore((s) => s.setFocusTick);
   const setShieldUpdate = useFocusStore((s) => s.setShieldUpdate);
+  const setSystemTheme = useFocusStore((s) => s.setSystemTheme);
 
   useEffect(() => {
     const onHashChange = () => setRoute(parseHashRoute(window.location.hash));
@@ -943,8 +1036,17 @@ export const App: React.FC = () => {
   useEffect(() => {
     void bootstrap();
     if (!window.focusApi) return;
+    void window.focusApi.getSystemTheme?.().then((theme) => {
+      if (theme) setSystemTheme(theme);
+    });
     const unsubTick = window.focusApi.onFocusTick(setFocusTick);
     const unsubShield = window.focusApi.onShieldUpdate(setShieldUpdate);
+    const unsubTheme = window.focusApi.onSystemThemeChanged?.(setSystemTheme);
+    const unsubLang = window.focusApi.onLanguageChanged?.((language) => {
+      useFocusStore.setState((state) => ({
+        settings: { ...state.settings, language },
+      }));
+    });
     const unsubMute = window.focusApi.onAudioMuteChanged((muted) => {
       const store = useFocusStore.getState();
       if (store.mixer.muted !== muted) {
@@ -955,9 +1057,11 @@ export const App: React.FC = () => {
     return () => {
       unsubTick();
       unsubShield();
+      unsubTheme?.();
+      unsubLang?.();
       unsubMute();
     };
-  }, [bootstrap, setFocusTick, setShieldUpdate]);
+  }, [bootstrap, setFocusTick, setShieldUpdate, setSystemTheme]);
 
   useEffect(() => {
     const isTransparentOverlay = route === 'shield' || route === 'mini';

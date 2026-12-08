@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type {
+  AddBlockedAppInput,
+  AppLanguage,
   AppSettings,
   BeanStylePatch,
   BlockedAppRule,
@@ -8,11 +10,16 @@ import type {
   CustomUserParamsPatch,
   FocusApi,
   FocusTickPayload,
+  ForestCareAction,
+  ForestSupplyType,
   InventoryItemType,
+  RuleMutationInput,
   SaveMusicPresetInput,
   SaveSoundscapePresetInput,
   ShieldUpdatePayload,
   StartSessionInput,
+  SystemThemeState,
+  TreeSpeciesId,
   WindowControlAction,
 } from '../src/core/types';
 
@@ -82,6 +89,10 @@ const focusApi: FocusApi = {
   listOpenApps: () => ipcRenderer.invoke('focus:listOpenApps'),
   saveBlockedApps: (rules: BlockedAppRule[]) =>
     ipcRenderer.invoke('focus:saveBlockedApps', rules),
+  addOrMergeBlockedApp: (input: AddBlockedAppInput) =>
+    ipcRenderer.invoke('focus:addOrMergeBlockedApp', input),
+  mutateBlockedRule: (input: RuleMutationInput) =>
+    ipcRenderer.invoke('focus:mutateBlockedRule', input),
   saveBrainDump: (text: string) => ipcRenderer.invoke('focus:saveBrainDump', text),
   toggleBrainDump: (id: string) => ipcRenderer.invoke('focus:toggleBrainDump', id),
   deleteBrainDump: (id: string) => ipcRenderer.invoke('focus:deleteBrainDump', id),
@@ -99,6 +110,39 @@ const focusApi: FocusApi = {
     ipcRenderer.invoke('focus:saveSoundscapePreset', preset),
   deleteSoundscapePreset: (id: string) =>
     ipcRenderer.invoke('focus:deleteSoundscapePreset', id),
+
+  plantForestTree: (
+    plotId: string,
+    speciesId: TreeSpeciesId,
+    costSocks: number
+  ) => ipcRenderer.invoke('focus:plantForestTree', plotId, speciesId, costSocks),
+  buyForestSupply: (
+    supplyType: ForestSupplyType,
+    quantity: number,
+    costSocks: number
+  ) =>
+    ipcRenderer.invoke('focus:buyForestSupply', supplyType, quantity, costSocks),
+  careForForestTree: (plotId: string, action: ForestCareAction) =>
+    ipcRenderer.invoke('focus:careForForestTree', plotId, action),
+  getSystemTheme: () => ipcRenderer.invoke('focus:getSystemTheme'),
+  onSystemThemeChanged: (cb: (state: SystemThemeState) => void) => {
+    const listener = (_event: IpcRendererEvent, state: SystemThemeState) => {
+      cb(state);
+    };
+    ipcRenderer.on('focus:systemThemeChanged', listener);
+    return () => {
+      ipcRenderer.removeListener('focus:systemThemeChanged', listener);
+    };
+  },
+  onLanguageChanged: (cb: (language: AppLanguage) => void) => {
+    const listener = (_event: IpcRendererEvent, language: AppLanguage) => {
+      cb(language === 'vi' ? 'vi' : 'en');
+    };
+    ipcRenderer.on('focus:languageChanged', listener);
+    return () => {
+      ipcRenderer.removeListener('focus:languageChanged', listener);
+    };
+  },
 
   updateSetting: (key: string, value: unknown) =>
     ipcRenderer.invoke('focus:updateSetting', key, value),

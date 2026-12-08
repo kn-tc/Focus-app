@@ -475,6 +475,10 @@ export class TimerService {
       });
     }
 
+    if (actualMinutes >= 10) {
+      this.db.addFocusForestGrowth(actualMinutes);
+    }
+
     this.clearCheckpoint();
     this.callbacks.onSessionEnd?.({
       sessionId: endedSessionId,

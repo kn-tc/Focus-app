@@ -12,6 +12,8 @@ export type FocusPhase = 'IDLE' | 'FOCUSING' | 'BREAK' | 'COMPLETED' | 'FAILED';
 export type FocusSessionStatus = 'COMPLETED' | 'FAILED' | 'MINDFUL_ABORT';
 export type CancelSessionMode = 'GRACE' | 'GIVE_UP' | 'MINDFUL_ABORT';
 
+export type AppLanguage = 'en' | 'vi';
+
 export type MusicSourceType = 'NONE' | 'GENERATIVE_LOFI' | 'LOCAL_FOLDER';
 export type CircadianOverride =
   | 'auto'
@@ -20,6 +22,49 @@ export type CircadianOverride =
   | 'afternoon'
   | 'golden'
   | 'night';
+
+export type WeatherEffect =
+  | 'auto'
+  | 'clear'
+  | 'rain'
+  | 'snow'
+  | 'sakura'
+  | 'fireflies';
+
+export type VfxQuality = 'minimal' | 'standard' | 'high';
+
+export type TreeSpeciesId =
+  | 'pine'
+  | 'sakura'
+  | 'ginkgo'
+  | 'willow'
+  | 'oak'
+  | 'bamboo';
+
+export type TreeGrowthStage = 0 | 1 | 2 | 3 | 4;
+export type ForestSupplyType = 'water' | 'fertilizer';
+export type ForestCareAction = 'water' | 'fertilize';
+
+export interface PlantedTree {
+  plotId: string;
+  speciesId: TreeSpeciesId;
+  growthXp: number;
+  stage: TreeGrowthStage;
+  hydration: number;
+  fertilized: boolean;
+  lastCaredDate: string;
+  plantedAt: string;
+}
+
+export interface ForestSupplies {
+  waterDrops: number;
+  fertilizerBags: number;
+}
+
+export interface SystemThemeState {
+  isDark: boolean;
+  localHour: number;
+}
 
 export type NoiseColor =
   | 'white'
@@ -113,6 +158,38 @@ export interface BlockedAppRule {
   displayName: string;
   matchWindowTitleRegex: string | null;
   isEnabled: boolean;
+  isDefault?: boolean;
+  defaultRegex?: string | null;
+  disabledDefaultTokens?: string[];
+  optionalTokens?: string[];
+  freeUntilDate?: string | null;
+  lastUpkeepDate?: string | null;
+}
+
+export interface AddBlockedAppInput {
+  processName: string;
+  displayName?: string;
+  matchWindowTitleRegex?: string | null;
+}
+
+export type RuleMutationAction =
+  | 'enable_rule'
+  | 'disable_rule'
+  | 'delete_rule'
+  | 'remove_token'
+  | 'restore_default';
+
+export interface RuleMutationInput {
+  processName: string;
+  token?: string;
+  action: RuleMutationAction;
+}
+
+export interface BlockedAppMutationResult {
+  rules: BlockedAppRule[];
+  profile?: Profile;
+  message?: string;
+  socksCharged?: number;
 }
 
 export interface MusicPreset {
@@ -418,6 +495,7 @@ export interface SystemAccessStatus {
 // ----------------------------------------------------------------------------
 
 export interface AppSettings {
+  language: AppLanguage;
   localMusicFolder: string | null;
   deepFocusDefault: boolean;
   strictBlockingMode: boolean;
@@ -426,6 +504,9 @@ export interface AppSettings {
   defaultBreakMinutes: number;
   flowtimeBreakRatio: number;
   circadianOverride: CircadianOverride;
+  roomBackgroundTheme: WeatherEffect;
+  systemSyncBackground: boolean;
+  vfxQuality?: VfxQuality;
   lofiBpm: number;
   autoPlayLofiOnFocus: boolean;
   minimizeToTray: boolean;
@@ -445,6 +526,8 @@ export interface BootstrapState {
   blockedApps: BlockedAppRule[];
   musicPresets: MusicPreset[];
   soundscapePresets: SoundscapePreset[];
+  forestTrees: PlantedTree[];
+  forestSupplies: ForestSupplies;
   settings: AppSettings;
   activeFocus: FocusTickPayload;
   isPortable: boolean;
@@ -506,6 +589,12 @@ export interface FocusApi {
 
   listOpenApps: () => Promise<OpenAppInfo[]>;
   saveBlockedApps: (rules: BlockedAppRule[]) => Promise<ActionResult<BlockedAppRule[]>>;
+  addOrMergeBlockedApp: (
+    input: AddBlockedAppInput
+  ) => Promise<ActionResult<BlockedAppMutationResult>>;
+  mutateBlockedRule: (
+    input: RuleMutationInput
+  ) => Promise<ActionResult<BlockedAppMutationResult>>;
   saveBrainDump: (text: string) => Promise<ActionResult<BrainDump>>;
   toggleBrainDump: (id: string) => Promise<ActionResult<BrainDump>>;
   deleteBrainDump: (id: string) => Promise<ActionResult>;
@@ -519,6 +608,24 @@ export interface FocusApi {
     preset: SaveSoundscapePresetInput
   ) => Promise<ActionResult<SoundscapePreset>>;
   deleteSoundscapePreset: (id: string) => Promise<ActionResult>;
+
+  plantForestTree: (
+    plotId: string,
+    speciesId: TreeSpeciesId,
+    costSocks: number
+  ) => Promise<ActionResult<BootstrapState>>;
+  buyForestSupply: (
+    supplyType: ForestSupplyType,
+    quantity: number,
+    costSocks: number
+  ) => Promise<ActionResult<BootstrapState>>;
+  careForForestTree: (
+    plotId: string,
+    action: ForestCareAction
+  ) => Promise<ActionResult<BootstrapState>>;
+  getSystemTheme: () => Promise<SystemThemeState>;
+  onSystemThemeChanged: (cb: (state: SystemThemeState) => void) => () => void;
+  onLanguageChanged?: (cb: (language: AppLanguage) => void) => () => void;
 
   updateSetting: (key: string, value: unknown) => Promise<ActionResult>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;

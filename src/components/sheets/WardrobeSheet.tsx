@@ -16,6 +16,7 @@ import type {
   SkinDef,
 } from '../../core/types';
 import { useFocusStore } from '../../core/store';
+import { useT } from '../../core/i18n';
 import {
   ACCESSORIES,
   getAccessoryById,
@@ -32,25 +33,32 @@ export interface WardrobeSheetProps {
 }
 
 type WardrobeTab = 'skins' | 'accessories';
+type SkinFilter = 'all' | 'base' | 'special' | 'owned';
 type AccessoryFilter = 'all' | AccessorySlot;
 
-const PREVIEW_STATES: { state: BeanState; label: string }[] = [
-  { state: 'IDLE', label: 'Idle' },
-  { state: 'KNITTING', label: 'Knitting' },
-  { state: 'HAPPY', label: 'Happy' },
-  { state: 'SLEEP', label: 'Sleep' },
+function isSpecialEditionSkin(skin: SkinDef): boolean {
+  return /^Skin\s+\d+/i.test(skin.name) || /^skin_\d+/i.test(skin.id);
+}
+
+const PREVIEW_STATES: { state: BeanState; en: string; vi: string }[] = [
+  { state: 'IDLE', en: 'Idle', vi: 'Thư giãn' },
+  { state: 'KNITTING', en: 'Knitting', vi: 'Đan len' },
+  { state: 'HAPPY', en: 'Happy', vi: 'Vui vẻ' },
+  { state: 'SLEEP', en: 'Sleep', vi: 'Ngủ ngon' },
 ];
 
-const SLOT_LABELS: Record<AccessorySlot, string> = {
-  head: 'Head',
-  face: 'Face',
-  body: 'Body',
+const SLOT_LABELS: Record<AccessorySlot, { en: string; vi: string }> = {
+  head: { en: 'Head', vi: 'Đầu' },
+  face: { en: 'Face', vi: 'Mặt' },
+  body: { en: 'Body', vi: 'Thân' },
 };
 
 export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { lang, t } = useT();
+  const isVi = lang === 'vi';
   const activeSheet = useFocusStore((s) => s.activeSheet);
   const setActiveSheet = useFocusStore((s) => s.setActiveSheet);
   const profile = useFocusStore((s) => s.profile);
@@ -63,6 +71,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
   const handleClose = onClose ?? (() => setActiveSheet('none'));
 
   const [tab, setTab] = useState<WardrobeTab>('skins');
+  const [skinFilter, setSkinFilter] = useState<SkinFilter>('all');
   const [slotFilter, setSlotFilter] = useState<AccessoryFilter>('all');
   const [previewState, setPreviewState] = useState<BeanState>('IDLE');
 
@@ -126,6 +135,19 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
   const previewBodyId =
     hoverAcc?.slot === 'body' ? hoverAcc.id : equippedBodyId;
 
+  const filteredSkins = useMemo(() => {
+    if (skinFilter === 'base') {
+      return SKINS.filter((s) => !isSpecialEditionSkin(s));
+    }
+    if (skinFilter === 'special') {
+      return SKINS.filter((s) => isSpecialEditionSkin(s));
+    }
+    if (skinFilter === 'owned') {
+      return SKINS.filter((s) => ownedIds.has(s.id));
+    }
+    return SKINS;
+  }, [skinFilter, ownedIds]);
+
   const filteredAccessories = useMemo(() => {
     if (slotFilter === 'all') return ACCESSORIES;
     return ACCESSORIES.filter((a) => a.slot === slotFilter);
@@ -139,7 +161,12 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
     try {
       const ok = await equipBeanStyle({ beanName: trimmed });
       if (ok) {
-        setNotice({ kind: 'success', text: `Renamed companion to ${trimmed}!` });
+        setNotice({
+          kind: 'success',
+          text: isVi
+            ? `Đã đổi tên bạn đồng hành thành ${trimmed}!`
+            : `Renamed companion to ${trimmed}!`,
+        });
       }
     } finally {
       setSavingName(false);
@@ -152,7 +179,9 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
     if (balance < skin.cost) {
       setNotice({
         kind: 'error',
-        text: `Not enough ${skin.currency === 'socks' ? 'Socks' : 'Scarves'} for ${skin.name}.`,
+        text: isVi
+          ? `Chưa đủ ${skin.currency === 'socks' ? t.socks : t.scarves} cho ${skin.name}.`
+          : `Not enough ${skin.currency === 'socks' ? t.socks : t.scarves} for ${skin.name}.`,
       });
       return;
     }
@@ -161,11 +190,21 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
     try {
       const bought = await buyItem(skin.id, 'skin', skin.cost, skin.currency);
       if (!bought) {
-        setNotice({ kind: 'error', text: `Could not unlock ${skin.name}.` });
+        setNotice({
+          kind: 'error',
+          text: isVi
+            ? `Không thể mở khóa ${skin.name}.`
+            : `Could not unlock ${skin.name}.`,
+        });
         return;
       }
       await equipBeanStyle({ equippedSkinId: skin.id });
-      setNotice({ kind: 'success', text: `Unlocked & wearing ${skin.name}!` });
+      setNotice({
+        kind: 'success',
+        text: isVi
+          ? `Đã mở khóa và mặc ${skin.name}!`
+          : `Unlocked & wearing ${skin.name}!`,
+      });
     } finally {
       setBusyId(null);
     }
@@ -202,7 +241,9 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
     if (balance < acc.cost) {
       setNotice({
         kind: 'error',
-        text: `Not enough ${acc.currency === 'socks' ? 'Socks' : 'Scarves'} for ${acc.name}.`,
+        text: isVi
+          ? `Chưa đủ ${acc.currency === 'socks' ? t.socks : t.scarves} cho ${acc.name}.`
+          : `Not enough ${acc.currency === 'socks' ? t.socks : t.scarves} for ${acc.name}.`,
       });
       return;
     }
@@ -216,11 +257,21 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
         acc.currency
       );
       if (!bought) {
-        setNotice({ kind: 'error', text: `Could not unlock ${acc.name}.` });
+        setNotice({
+          kind: 'error',
+          text: isVi
+            ? `Không thể mở khóa ${acc.name}.`
+            : `Could not unlock ${acc.name}.`,
+        });
         return;
       }
       await equipBeanStyle(buildAccessoryPatch(acc.slot, acc.id));
-      setNotice({ kind: 'success', text: `Unlocked & put on ${acc.name}!` });
+      setNotice({
+        kind: 'success',
+        text: isVi
+          ? `Đã mở khóa và đeo ${acc.name}!`
+          : `Unlocked & put on ${acc.name}!`,
+      });
     } finally {
       setBusyId(null);
     }
@@ -262,7 +313,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Bean Wardrobe"
+            aria-label={t.wardrobe}
             initial={{ opacity: 0, y: 18, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
@@ -278,23 +329,25 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                 </div>
                 <div>
                   <h2 className="font-display text-lg font-bold text-espresso">
-                    Bean Wardrobe
+                    {isVi ? 'Tủ đồ của Bean' : 'Bean Wardrobe'}
                   </h2>
                   <p className="text-xs text-mocha">
-                    Hover any skin or accessory to try it on before unlocking.
+                    {isVi
+                      ? 'Di chuột vào trang phục hoặc phụ kiện để mặc thử trước khi mở khóa.'
+                      : 'Hover any skin or accessory to try it on before unlocking.'}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-oak bg-cream px-3 py-1 text-xs font-bold text-espresso">
-                  <span className="text-mocha">Socks:</span>
+                  <span className="text-mocha">{t.socks}:</span>
                   <span className="font-display tabular-nums">
                     {socksBalance.toLocaleString()}
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-oak bg-cream px-3 py-1 text-xs font-bold text-terracotta-dark">
-                  <span className="text-mocha">Scarves:</span>
+                  <span className="text-mocha">{t.scarves}:</span>
                   <span className="font-display tabular-nums">
                     {scarvesBalance.toLocaleString()}
                   </span>
@@ -303,7 +356,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                   type="button"
                   onClick={handleClose}
                   className="flex h-8 w-8 items-center justify-center rounded-xl text-mocha transition-colors hover:bg-oak/50 hover:text-espresso"
-                  aria-label="Close wardrobe"
+                  aria-label={t.close}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -311,7 +364,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
             </div>
 
             {/* Two-Column Body */}
-            <div className="grid flex-1 grid-cols-1 overflow-hidden md:grid-cols-[310px_1fr]">
+            <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-[310px_1fr]">
               {/* Left Column: Live Bean Studio */}
               <div className="flex flex-col items-center justify-between border-b border-oak/70 bg-gradient-to-b from-cream-soft to-oak/25 p-5 md:border-r md:border-b-0">
                 <div className="w-full space-y-3">
@@ -328,7 +381,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                             : 'text-mocha hover:text-espresso'
                         }`}
                       >
-                        {item.label}
+                        {isVi ? item.vi : item.en}
                       </button>
                     ))}
                   </div>
@@ -337,7 +390,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                   <div className="relative flex flex-col items-center justify-center rounded-3xl border border-oak/70 bg-cream/85 py-4 shadow-inner">
                     {(hoverSkinId || hoverAcc) && (
                       <span className="absolute top-2.5 right-3 rounded-full bg-honey/55 px-2 py-0.5 text-[10px] font-bold text-espresso">
-                        Previewing
+                        {isVi ? 'Đang thử' : 'Previewing'}
                       </span>
                     )}
                     <BeanActor
@@ -363,7 +416,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                       maxLength={20}
                       value={beanNameInput}
                       onChange={(e) => setBeanNameInput(e.target.value)}
-                      placeholder="Bean name..."
+                      placeholder={isVi ? 'Tên bé Bean...' : 'Bean name...'}
                       className="flex-1 rounded-xl border border-oak bg-cream px-3 py-1.5 text-xs font-bold text-espresso focus:border-terracotta focus:outline-none"
                     />
                     <button
@@ -375,7 +428,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                       }
                       className="rounded-xl bg-sage px-3 py-1.5 text-xs font-bold text-cream transition-colors hover:bg-sage-dark disabled:opacity-45"
                     >
-                      Save
+                      {t.save}
                     </button>
                   </form>
 
@@ -383,7 +436,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                     <div className="rounded-xl border border-oak/70 bg-cream/80 px-2.5 py-1.5">
                       <span className="block text-[10px] font-bold uppercase text-mocha/75">
-                        Skin
+                        {t.skinsTab}
                       </span>
                       <span className="truncate font-bold text-espresso">
                         {getSkinById(equippedSkinId)?.name ?? 'Pinto Bean'}
@@ -401,10 +454,10 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                           >
                             <div className="min-w-0">
                               <span className="block text-[10px] font-bold uppercase text-mocha/75">
-                                {SLOT_LABELS[slot]}
+                                {isVi ? SLOT_LABELS[slot].vi : SLOT_LABELS[slot].en}
                               </span>
                               <span className="block truncate font-bold text-espresso">
-                                {acc ? acc.name : 'None'}
+                                {acc ? acc.name : isVi ? 'Chưa đeo' : 'None'}
                               </span>
                             </div>
                             {acc && (
@@ -412,8 +465,8 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                                 type="button"
                                 onClick={() => void handleUnequipSlot(slot)}
                                 className="rounded-md p-0.5 text-mocha/70 hover:bg-oak/50 hover:text-espresso"
-                                title={`Remove ${acc.name}`}
-                                aria-label={`Remove ${acc.name}`}
+                                title={`${t.unequip} ${acc.name}`}
+                                aria-label={`${t.unequip} ${acc.name}`}
                               >
                                 <X className="h-3 w-3" />
                               </button>
@@ -427,7 +480,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
               </div>
 
               {/* Right Column: Skins & Accessories Catalog */}
-              <div className="flex flex-1 flex-col overflow-hidden">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 {/* Tab Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-oak/70 bg-cream px-5 py-3">
                   <div className="flex gap-2">
@@ -441,7 +494,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                       }`}
                     >
                       <Palette className="h-3.5 w-3.5" />
-                      Skins ({SKINS.length})
+                      {t.skinsTab} ({SKINS.length})
                     </button>
                     <button
                       type="button"
@@ -453,9 +506,35 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                       }`}
                     >
                       <Tag className="h-3.5 w-3.5" />
-                      Accessories ({ACCESSORIES.length})
+                      {t.accessoriesTab} ({ACCESSORIES.length})
                     </button>
                   </div>
+
+                  {tab === 'skins' && (
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: 'all', en: 'All', vi: 'Tất cả' },
+                          { id: 'special', en: 'Zodiac+', vi: 'Con giáp+' },
+                          { id: 'base', en: 'Base', vi: 'Cơ bản' },
+                          { id: 'owned', en: 'Owned', vi: 'Đã có' },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setSkinFilter(f.id)}
+                          className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
+                            skinFilter === f.id
+                              ? 'bg-terracotta text-cream'
+                              : 'bg-cream-soft text-mocha hover:bg-oak/50'
+                          }`}
+                        >
+                          {isVi ? f.vi : f.en}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {tab === 'accessories' && (
                     <div className="flex items-center gap-1">
@@ -465,13 +544,19 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                             key={f}
                             type="button"
                             onClick={() => setSlotFilter(f)}
-                            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize transition-colors ${
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
                               slotFilter === f
                                 ? 'bg-terracotta text-cream'
                                 : 'bg-cream-soft text-mocha hover:bg-oak/50'
                             }`}
                           >
-                            {f}
+                            {f === 'all'
+                              ? isVi
+                                ? 'Tất cả'
+                                : 'All'
+                              : isVi
+                                ? SLOT_LABELS[f].vi
+                                : SLOT_LABELS[f].en}
                           </button>
                         )
                       )}
@@ -480,7 +565,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                 </div>
 
                 {/* Scrollable Catalog Grid */}
-                <div className="flex-1 space-y-3 overflow-y-auto p-5">
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
                   <AnimatePresence>
                     {notice && (
                       <motion.div
@@ -500,7 +585,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
 
                   {tab === 'skins' ? (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {SKINS.map((skin) => {
+                      {filteredSkins.map((skin) => {
                         const isOwned = ownedIds.has(skin.id);
                         const isEquipped = equippedSkinId === skin.id;
                         const canAfford =
@@ -563,9 +648,19 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                               >
                                 {isOwned
                                   ? isEquipped
-                                    ? 'Wearing'
-                                    : 'Owned'
-                                  : `${skin.cost} ${skin.currency === 'socks' ? 'Socks' : skin.cost === 1 ? 'Scarf' : 'Scarves'}`}
+                                    ? t.equipped
+                                    : isVi
+                                      ? 'Đã sở hữu'
+                                      : 'Owned'
+                                  : `${skin.cost.toLocaleString()} ${
+                                      skin.currency === 'socks'
+                                        ? t.socks
+                                        : isVi
+                                          ? t.scarves
+                                          : skin.cost === 1
+                                            ? 'Scarf'
+                                            : t.scarves
+                                    }`}
                               </span>
 
                               {!isOwned ? (
@@ -580,10 +675,14 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                                   }`}
                                 >
                                   {busyId === `skin:${skin.id}`
-                                    ? 'Buying...'
+                                    ? isVi
+                                      ? 'Đang mua...'
+                                      : 'Buying...'
                                     : canAfford
-                                      ? 'Unlock'
-                                      : 'Need more'}
+                                      ? t.unlock
+                                      : isVi
+                                        ? 'Chưa đủ'
+                                        : 'Need more'}
                                 </button>
                               ) : (
                                 <button
@@ -596,7 +695,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                                       : 'bg-sage text-cream hover:bg-sage-dark'
                                   }`}
                                 >
-                                  {isEquipped ? 'Equipped' : 'Wear'}
+                                  {isEquipped ? t.equipped : t.equip}
                                 </button>
                               )}
                             </div>
@@ -650,7 +749,9 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                                     {acc.name}
                                   </h3>
                                   <span className="rounded-md bg-oak/50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-mocha">
-                                    {SLOT_LABELS[acc.slot]}
+                                    {isVi
+                                      ? SLOT_LABELS[acc.slot].vi
+                                      : SLOT_LABELS[acc.slot].en}
                                   </span>
                                 </div>
                                 <p className="mt-1 text-[11px] leading-snug text-mocha">
@@ -669,9 +770,19 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                               >
                                 {isOwned
                                   ? isEquipped
-                                    ? 'Wearing'
-                                    : 'Owned'
-                                  : `${acc.cost} ${acc.currency === 'socks' ? 'Socks' : acc.cost === 1 ? 'Scarf' : 'Scarves'}`}
+                                    ? t.equipped
+                                    : isVi
+                                      ? 'Đã sở hữu'
+                                      : 'Owned'
+                                  : `${acc.cost.toLocaleString()} ${
+                                      acc.currency === 'socks'
+                                        ? t.socks
+                                        : isVi
+                                          ? t.scarves
+                                          : acc.cost === 1
+                                            ? 'Scarf'
+                                            : t.scarves
+                                    }`}
                               </span>
 
                               {!isOwned ? (
@@ -688,10 +799,14 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                                   }`}
                                 >
                                   {busyId === `acc:${acc.id}`
-                                    ? 'Buying...'
+                                    ? isVi
+                                      ? 'Đang mua...'
+                                      : 'Buying...'
                                     : canAfford
-                                      ? 'Unlock'
-                                      : 'Need more'}
+                                      ? t.unlock
+                                      : isVi
+                                        ? 'Chưa đủ'
+                                        : 'Need more'}
                                 </button>
                               ) : (
                                 <button
@@ -704,7 +819,7 @@ export const WardrobeSheet: React.FC<WardrobeSheetProps> = ({
                                       : 'bg-sage text-cream hover:bg-sage-dark'
                                   }`}
                                 >
-                                  {isEquipped ? 'Take Off' : 'Wear'}
+                                  {isEquipped ? t.unequip : t.equip}
                                 </button>
                               )}
                             </div>
