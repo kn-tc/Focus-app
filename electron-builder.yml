@@ -1,0 +1,67 @@
+appId: com.cozyfocus.desktop
+productName: Cozy Focus
+copyright: Copyright © 2026 Cozy Focus
+
+directories:
+  output: release
+  buildResources: build
+
+asar: true
+asarUnpack:
+  - "**/sql-wasm.wasm"
+
+files:
+  - "dist/**/*"
+  - "dist-electron/**/*"
+  - "package.json"
+  - "!Sound/**"
+  - "!Sound/**/*"
+  - "!src/**"
+  - "!electron/**"
+  - "!android/**"
+  - "!ios/**"
+  - "!public/**"
+  - "!release/**"
+  - "!build/**"
+  - "!*.md"
+
+mac:
+  icon: build/icon.png
+  category: public.app-category.productivity
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extendInfo:
+    NSAppleEventsUsageDescription: "Cozy Focus uses Automation to detect distracting browser tabs and apps during Deep Focus sessions."
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  artifactName: "${productName}-${version}-${arch}-mac.${ext}"
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Cozy Focus
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  artifactName: "${productName}-${version}-Setup.exe"
+
+portable:
+  artifactName: "${productName}-${version}-Portable.exe"
