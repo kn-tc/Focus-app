@@ -9,65 +9,70 @@ An **offline-first, free-to-earn** productivity desktop and mobile application c
 
 ---
 
-## Core Features
+## Download & Installation Guide
 
-### 1. Evidence-Based Focus Engine
-- **Dual Focus Modes:**
-  - **Countdown Mode:** 5–120 minutes (`25m`, `45m`, `90m` presets) with optional auto-start breaks.
-  - **Flowtime Mode:** Count-up timer capped at 120 minutes with a customizable proportional break ratio (default `1:5`).
-- **Pre-Focus Ritual:** Focus Tags, 1-line Micro-Intention shown on the Shield Overlay, and a collapsible Quick Brain Dump scratchpad.
-- **Timing Integrity:** Monotonic clock (`process.hrtime.bigint()` on desktop with `powerMonitor` suspend/resume handling + 10s SQLite checkpoints; `performance.now()` + `@capacitor/app` state tracking on mobile).
-- **Cancel & Streak Rules:** Penalty-free **30s Grace Window**, once-per-day **Mindful Abort**, and `Give Up` without breaking your streak.
+### Option 1: From GitHub Releases (Recommended — No GitHub Login Needed)
+Open the **[Releases](https://github.com/kn-tc/Focus-app/releases)** page (published when a version tag like `v1.0.0` is pushed) and download the file for your device:
+- **Windows:**
+  - **`Cozy Focus-1.0.0-Portable.exe`** *(No install required)* — put it in any folder (or USB/OneDrive) and double-click to run. Data is saved right beside it in `data/cozyfocus.sqlite`.
+  - **`Cozy Focus-1.0.0-Setup.exe`** *(Installer)* — double-click to install with Desktop & Start Menu shortcuts. Data is saved in `%APPDATA%/Cozy Focus/cozyfocus.sqlite`.
+  - *If Windows SmartScreen appears ("Windows protected your PC"):* click **More info → Run anyway** (normal for unsigned local/open-source builds).
+- **macOS (Apple Silicon `arm64` & Intel `x64`):**
+  - Download `Cozy Focus-1.0.0-arm64-mac.dmg` (M1/M2/M3/M4) or `Cozy Focus-1.0.0-x64-mac.dmg` (Intel).
+  - Open the `.dmg` and drag **Cozy Focus** into **Applications**.
+  - *First launch (unsigned app):* **Right-click → Open → Open** to bypass Gatekeeper, then allow **Automation** access when prompted if using Deep Focus tab monitoring.
+- **Android:**
+  - Download `Cozy-Focus-Android.apk` (or `app-debug.apk`), tap to open, and allow **Install from unknown sources** if prompted.
 
-### 2. Deep Focus Shield & Strict Mode
-- **Windows (`appMonitorWindows.ts`):** Hidden Win32 foreground monitor (`GetForegroundWindow` + `QueryFullProcessImageName`, 1.5s poll, 3s debounce) supporting full `.exe` blocks and browser tab title Regex filtering, plus a first-launch UAC elevation prompt for elevated apps/games.
-- **macOS (`appMonitorMac.ts`):** AppleScript / `System Events` foreground process + Chrome/Safari/Edge/Brave tab title monitoring.
-- **Strict Mode (Type 1 — Default ON):** Automatically minimizes/hides blocked windows (`ShowWindow(SW_MINIMIZE)` on Windows, `System Events` hide on macOS) without force-killing browsers or losing open tabs. Can be toggled to a Soft 10s Grace Shield in **Settings → Deep Focus**.
-- **Mobile (`mobilePlatformApi.ts`):** Detects leaving the app during active focus sessions via `@capacitor/app` and `visibilitychange`.
-- **Focus Integrity Score (0–100):** Tracks non-blocked context switches and violation incidents (`100 - 2 * max(0, contextSwitches - 2) - 12 * violationIncidents`).
-
-### 3. 100% Offline Acoustic & Music Studio (`src/core/soundEngine.ts`)
-- **8-Color Procedural Noise Spectrum:** White, Pink, Brown, Green, Black (`<120 Hz`), Grey (inverse A-weighted), Blue, and Violet.
-- **5 Environmental Foley Layers:** Slow Rain, Fireplace Crackle, Ocean Waves, Distant Café Murmur, and Night Train Ride.
-- **Binaural Beats & Micro-SFX:** Stereo `14Hz Beta` / `40Hz Gamma` (`-28 dB`), humanized Knitting Clicks synced to focus, and Kalimba completion chimes.
-- **2-Tier Offline Music Player:**
-  - **Tier 1 (Default):** Built-in Offline Cozy Rhodes Lo-fi Synth (`60–90 BPM` adjustable + vinyl warmth).
-  - **Tier 2:** Local Music Folder streamer (`.mp3`, `.ogg`, `.wav`, `.m4a`) using low-RAM HTTP Byte-Range `media://` streaming on desktop and `URL.createObjectURL` on mobile, with shuffle and 2-second crossfade.
-
-### 4. Cozy Companion, Diorama & Analytics
-- **4 Unlockable Rooms & 32 Furniture Items:** *Office*, *Living Room*, *Garden*, and *Café Corner* with 5-period circadian lighting, mouse parallax, Soft Fascination `4-4-6` breathing break overlay, and Eco Idle Mode.
-- **Bean Companion (`BeanActor.tsx`):** 5 animated states (`IDLE`, `KNITTING`, `SAD`, `HAPPY`, `SLEEP`), 6 skins, 9 accessories across 3 layers (`head`, `face`, `body`), and proportional yarn/sock progress.
-- **Analytics (`StatsModal.tsx`):** Today/Week/All-time focus KPIs, 7d/30d bar chart, Tag distribution, 24h Peak Focus Hours heatmap, and session history.
-- **Personalize & Admin Lock (`SettingsModal.tsx`):** Customize Bean name, default Focus/Break durations, Flowtime ratio, circadian lighting override, and Lo-fi BPM. Economy overrides (`Socks`, `Scarves`, `Streak`) are protected by Admin PIN (`4117`).
+### Option 2: From GitHub Actions Artifacts (Latest Commit Builds)
+1. Open **[Actions](https://github.com/kn-tc/Focus-app/actions)** (requires a GitHub login) and click the latest green workflow run.
+2. Scroll to **Artifacts** and download:
+   - `cozy-focus-windows` (contains both `Setup.exe` and `Portable.exe`)
+   - `cozy-focus-macos` (contains `.dmg` & `.zip` for `arm64` and `x64`)
+   - `cozy-focus-android-apk` (contains `app-debug.apk`)
 
 ---
 
-## Tech Stack
+## User Guide
+
+1. **Start a Focus Session:**
+   - Click **Focus** at the bottom dock.
+   - Pick **Countdown** (`5–120m` + optional auto-break) or **Flowtime** (counts up to `120m`, suggests proportional break at `1:5` ratio).
+   - Add a **Tag**, optional **1-line Micro-Intention**, and park distracting thoughts in **Quick Brain Dump**.
+2. **Deep Focus Shield & Strict Mode:**
+   - Open **Settings (⚙️) → Deep Focus** to toggle or add `.exe` apps (e.g., `Zalo.exe`, `LeagueClient.exe`) or browser distraction regexes (`YouTube|Facebook|TikTok|Instagram|Reddit`).
+   - **Strict Mode (Default ON):** Automatically minimizes/hides blocked apps or tabs without closing your browser or losing work. Turn it off if you prefer the **Soft 10s Grace Shield**.
+   - **Windows Elevated Apps:** On first launch, click **Grant System Access** (UAC) so the Shield can monitor and minimize elevated apps/games.
+   - **Android:** Deep Focus detects when you leave Cozy Focus during an active session.
+3. **100% Offline Sound & Music:**
+   - Click **Sound** in the Top HUD to mix **8 Noise Colors**, **5 Environmental Foley layers**, **Binaural Beats** (`14Hz`/`40Hz`), and **Offline Rhodes Lo-fi** (default music mode, adjustable `60–90 BPM`).
+   - To play your own `.mp3` / `.ogg` / `.wav` / `.m4a` collection, switch to **Local Folder** and click **Pick Folder** (streams large mixes with minimal RAM and 2s crossfade).
+4. **Customize Parameters & Admin PIN (`4117`):**
+   - Open **Settings (⚙️) → Personalize** to edit Bean's name, default Focus/Break minutes, Flowtime ratio, circadian lighting (`Auto` / `Dawn` / `Morning` / `Afternoon` / `Golden` / `Night`), and Lo-fi BPM.
+   - Editing **Socks**, **Scarves**, or **Streak** is locked behind Admin PIN **`4117`**.
+5. **Rewards, Rooms & Moving Devices:**
+   - Earn **Socks** (`1/min` + up to `+50%` streak bonus) and **Scarves** (`1` per `45m` block + `+5` per completed 8-slot room) to unlock **4 Rooms**, **32 Furniture items**, **6 Skins**, and **9 Accessories** (`Wardrobe` / `Shop`).
+   - Move progress between PCs easily by using **`Portable.exe`** or **Settings → Data & Backup → Export / Import JSON**.
+
+---
+
+## Tech Stack & Developer Build
 
 - **Desktop:** Electron 35 + TypeScript (`contextIsolation: true`, `nodeIntegration: false`)
 - **Frontend:** React 19 + Vite 6 + Tailwind CSS v4 + Framer Motion + Zustand + Lucide Icons
-- **Persistence:** `sql.js` (WASM SQLite — zero native C++ build tools required)
-  - Windows Installed: `%APPDATA%/Cozy Focus/cozyfocus.sqlite`
-  - Windows Portable: `<PORTABLE_EXECUTABLE_DIR>/data/cozyfocus.sqlite`
-  - Mobile / Web: `IndexedDB` (`cozy-focus-storage`)
-- **Mobile Wrapper:** Capacitor (`@capacitor/core`, `@capacitor/app`, `@capacitor/android`)
-
----
-
-## Quick Start & Building Installers
-
-**Prerequisites:** Node.js `v24+` and `npm`.
+- **Persistence:** `sql.js` (WASM SQLite — zero native C++ build tools required; `IndexedDB` on mobile)
+- **Mobile:** Capacitor 9 (`@capacitor/core`, `@capacitor/app`, `@capacitor/android`)
 
 ```bash
-npm install
+npm install         # Requires Node.js v24+
 npm run dev         # Run Electron + Vite in dev mode
 npm run typecheck   # Typecheck renderer + electron
-npm run dist:win    # Build Windows Setup.exe & Portable.exe in release/
+npm run dist:win    # Build Windows Setup.exe & Portable.exe
 npm run dist:mac    # Build macOS .dmg & .zip (requires macOS)
 npm run dist:apk    # Build Android app-debug.apk (requires JDK 17+ & Android SDK)
 ```
 
-Push to `main` or trigger **Actions → Build Cozy Focus** in [`.github/workflows/build.yml`](.github/workflows/build.yml) to build Windows `.exe`, macOS `.dmg`/`.zip`, and Android `app-debug.apk` automatically.
+*Specification:* See [docs/SPEC.md](docs/SPEC.md).
 
 ---
 
@@ -80,50 +85,49 @@ Push to `main` or trigger **Actions → Build Cozy Focus** in [`.github/workflow
 
 ---
 
-## Tính Năng Chính
+## Hướng Dẫn Tải & Cài Đặt
 
-### 1. Động Cơ Tập Trung Theo Khoa Học
-- **2 Chế độ Focus:**
-  - **Countdown (Đếm ngược):** 5–120 phút (mức nhanh `25p`, `45p`, `90p`) kèm tự động nghỉ giải lao.
-  - **Flowtime (Đếm xuôi):** Tối đa 120 phút, tự tính thời gian nghỉ tỉ lệ theo năng lượng đã làm (mặc định `1:5`, tùy chỉnh được).
-- **Nghi thức trước khi Focus:** Gắn Tag chủ đề, viết **Mục tiêu 1 dòng** (hiện lại trên Shield Overlay khi bị xao nhãng), và sổ nháp **Quick Brain Dump** để cất suy nghĩ vẩn vơ.
-- **Độ chính xác thời gian:** Đồng hồ đơn điệu (`process.hrtime.bigint()` trên desktop, xử lý ngủ/thức máy và lưu checkpoint SQLite mỗi 10s; `performance.now()` + `@capacitor/app` trên mobile).
-- **Quy tắc hủy phiên:** Miễn phạt **30 giây đầu (`GRACE`)**, **1 lượt `Mindful Abort`/ngày** và `Give Up` không làm gãy chuỗi ngày (`streak`).
+### Cách 1: Tải Từ GitHub Releases (Khuyên Dùng — Không Cần Đăng Nhập GitHub)
+Mở trang **[Releases](https://github.com/kn-tc/Focus-app/releases)** (được tạo khi đẩy tag phiên bản như `v1.0.0`) và tải đúng file cho máy của bạn:
+- **Windows:**
+  - **`Cozy Focus-1.0.0-Portable.exe`** *(Không cần cài đặt)* — đặt ở bất kỳ thư mục nào (hoặc USB/OneDrive) và nháy đúp để chạy. Dữ liệu tự lưu ngay cạnh file tại `data/cozyfocus.sqlite`.
+  - **`Cozy Focus-1.0.0-Setup.exe`** *(Bộ cài chuẩn)* — nháy đúp để cài vào máy kèm shortcut Desktop & Start Menu. Dữ liệu lưu ở `%APPDATA%/Cozy Focus/cozyfocus.sqlite`.
+  - *Nếu Windows SmartScreen hiện cảnh báo ("Windows protected your PC"):* bấm **More info → Run anyway** (bình thường với app build cục bộ chưa ký chứng chỉ số).
+- **macOS (Apple Silicon `arm64` & Intel `x64`):**
+  - Tải `Cozy Focus-1.0.0-arm64-mac.dmg` (máy chip M1/M2/M3/M4) hoặc `Cozy Focus-1.0.0-x64-mac.dmg` (chip Intel).
+  - Mở file `.dmg` rồi kéo **Cozy Focus** vào thư mục **Applications**.
+  - *Lần mở đầu tiên (app chưa ký):* **Chuột phải → Open → Open** để vượt Gatekeeper, và cấp quyền **Automation** nếu dùng tính năng giám sát tab trình duyệt.
+- **Android:**
+  - Tải `Cozy-Focus-Android.apk` (hoặc `app-debug.apk`), chạm để cài và bật **Cho phép cài đặt từ nguồn không xác định** nếu máy hỏi.
 
-### 2. Deep Focus Shield & Strict Mode
-- **Windows (`appMonitorWindows.ts`):** Tiến trình nền Win32 (`GetForegroundWindow` + `QueryFullProcessImageName`, quét 1.5s, chống báo nhầm 3s) hỗ trợ chặn cả `.exe` hoặc chỉ chặn tab trình duyệt theo Regex tiêu đề, kèm hộp thoại xin quyền Admin (UAC) lần đầu.
-- **macOS (`appMonitorMac.ts`):** Giám sát app đang mở & tiêu đề tab Chrome/Safari/Edge/Brave qua AppleScript / `System Events`.
-- **Strict Mode (Kiểu 1 — Mặc định BẬT):** Tự động thu nhỏ/ẩn cửa sổ ứng dụng bị chặn (`ShowWindow(SW_MINIMIZE)` trên Windows, ẩn process trên macOS) mà **không** tắt trình duyệt hay làm mất các tab đang mở. Có thể chuyển về Soft Shield 10s trong **Settings → Deep Focus**.
-- **Mobile (`mobilePlatformApi.ts`):** Phát hiện khi người dùng rời khỏi app trong phiên tập trung qua `@capacitor/app` và `visibilitychange`.
-- **Điểm toàn vẹn tập trung (0–100):** Đo độ phân mảnh chú ý theo số lần chuyển cửa sổ và số lần vi phạm.
-
-### 3. Hệ Thống Âm Thanh & Nhạc 100% Offline (`src/core/soundEngine.ts`)
-- **8 Màu Nhiễu (Procedural Web Audio):** White, Pink, Brown, Green, Black (`<120 Hz`), Grey, Blue và Violet.
-- **5 Lớp Âm Thanh Môi Trường:** Mưa rơi cửa sổ, Lò sưởi tách tách, Sóng biển, Tiếng quán cà phê xa (không lời thoại), và Tàu đêm.
-- **Binaural Beats & Hiệu ứng nhỏ:** `14Hz Beta` / `40Hz Gamma` (`-28 dB`), tiếng đan len khi Focus và chuông Kalimba khi hoàn thành.
-- **Trình Phát Nhạc Offline 2 Tầng:**
-  - **Tầng 1 (Mặc định):** Nhạc Lo-fi Rhodes tổng hợp trực tiếp offline (`60–90 BPM` tự chỉnh + tiếng vinyl ấm).
-  - **Tầng 2:** Phát thư mục nhạc cục bộ (`.mp3`, `.ogg`, `.wav`, `.m4a`) bằng công nghệ stream Byte-Range `media://` siêu nhẹ RAM trên desktop và `URL.createObjectURL` trên mobile, hỗ trợ trộn bài & crossfade 2 giây.
-
-### 4. Bạn Đồng Hành Bean, Phòng Ốc & Thống Kê
-- **4 Phòng & 32 Nội Thất:** *Office*, *Living Room*, *Garden*, và *Café Corner* với ánh sáng tự đổi theo 5 khung giờ trong ngày, parallax nhẹ, chế độ nghỉ thở `4-4-6` và Eco Idle Mode tiết kiệm pin.
-- **Bean (`BeanActor.tsx`):** 5 trạng thái hoạt họa (`IDLE`, `KNITTING`, `SAD`, `HAPPY`, `SLEEP`), 6 màu da, 9 phụ kiện 3 lớp (`head`, `face`, `body`), cuộn len nhỏ dần khi chiếc tất dài lên.
-- **Thống Kê (`StatsModal.tsx`):** Tổng giờ Focus (Hôm nay / Tuần / Tổng), biểu đồ 7/30 ngày, phân bổ Tag, Heatmap 24 giờ vàng tập trung và lịch sử phiên.
-- **Tùy Chỉnh & Khóa Admin (`SettingsModal.tsx`):** Tự chỉnh tên Bean, thời gian Focus/Break mặc định, tỉ lệ nghỉ Flowtime, ánh sáng phòng và Lo-fi BPM. Phần chỉnh `Socks`, `Scarves`, `Streak` được khóa bằng **mã PIN Admin (`4117`)**.
+### Cách 2: Tải Từ GitHub Actions Artifacts (Bản Build Mới Nhất Theo Commit)
+1. Vào tab **[Actions](https://github.com/kn-tc/Focus-app/actions)** (cần đăng nhập tài khoản GitHub) và bấm vào lượt chạy xanh mới nhất.
+2. Kéo xuống mục **Artifacts** để tải:
+   - `cozy-focus-windows` (chứa cả `Setup.exe` và `Portable.exe`)
+   - `cozy-focus-macos` (chứa `.dmg` & `.zip` cho `arm64` và `x64`)
+   - `cozy-focus-android-apk` (chứa `app-debug.apk`)
 
 ---
 
-## Cài Đặt & Đóng Gói Nhanh
+## Hướng Dẫn Sử Dụng
 
-**Yêu cầu:** Node.js `v24+` và `npm`.
+1. **Bắt đầu phiên Focus:**
+   - Bấm **Focus** ở thanh dưới cùng.
+   - Chọn **Countdown** (`5–120 phút` + tự nghỉ giải lao) hoặc **Flowtime** (đếm xuôi tối đa `120 phút`, gợi ý thời gian nghỉ theo tỉ lệ `1:5`).
+   - Chọn **Tag**, nhập **Mục tiêu 1 dòng**, và ghi chú nhanh các ý nghĩ vẩn vơ vào **Quick Brain Dump**.
+2. **Deep Focus Shield & Strict Mode:**
+   - Vào **Settings (⚙️) → Deep Focus** để bật/thêm app `.exe` (ví dụ `Zalo.exe`, `LeagueClient.exe`) hoặc Regex lọc tab trình duyệt (`YouTube|Facebook|TikTok|Instagram|Reddit`).
+   - **Strict Mode (Mặc định BẬT):** Tự động thu nhỏ/ẩn app hoặc tab bị chặn mà không đóng trình duyệt hay làm mất dữ liệu. Có thể tắt nếu muốn dùng kiểu **Soft Shield 10s**.
+   - **Windows quyền cao hơn:** Lần đầu mở app, bấm **Grant System Access** (UAC) để Shield xử lý được cả app/game chạy quyền Admin.
+   - **Android:** Chế độ Deep Focus phát hiện khi bạn thoát khỏi ứng dụng trong lúc đang tập trung.
+3. **Âm Thanh & Nhạc 100% Offline:**
+   - Bấm nút **Sound** ở góc trên để trộn **8 Màu Nhiễu**, **5 Âm Thanh Môi Trường**, **Binaural Beats** (`14Hz`/`40Hz`), và **Offline Rhodes Lo-fi** (mặc định, chỉnh được `60–90 BPM`).
+   - Để phát kho nhạc `.mp3` / `.ogg` / `.wav` / `.m4a` trên máy, chuyển sang **Local Folder → Pick Folder** (stream file dung lượng lớn cực nhẹ RAM, crossfade 2 giây).
+4. **Tùy Chỉnh Thông Số & Mã Admin (`4117`):**
+   - Vào **Settings (⚙️) → Personalize** để đổi tên Bean, thời gian Focus/Break mặc định, tỉ lệ Flowtime, ánh sáng phòng (`Auto` / `Dawn` / `Morning` / `Afternoon` / `Golden` / `Night`), và tốc độ Lo-fi BPM.
+   - Phần chỉnh **Socks**, **Scarves**, **Streak** được khóa bằng **mã PIN Admin (`4117`)**.
+5. **Phần Thưởng, Trang Trí & Chuyển Máy:**
+   - Nhận **Socks** (`1/phút` + thưởng chuỗi tối đa `+50%`) và **Scarves** (`1` mỗi block `45 phút` + `+5` khi lấp đủ 8 món mỗi phòng) để mở **4 Phòng**, **32 Nội Thất**, **6 Skin**, và **9 Phụ Kiện** (`Wardrobe` / `Shop`).
+   - Chuyển tiến trình sang máy khác bằng **`Portable.exe`** hoặc **Settings → Data & Backup → Export / Import JSON**.
 
-```bash
-npm install
-npm run dev         # Chạy thử Electron + Vite
-npm run typecheck   # Kiểm tra lỗi TypeScript toàn dự án
-npm run dist:win    # Đóng gói Setup.exe & Portable.exe trong release/
-npm run dist:mac    # Đóng gói macOS .dmg & .zip (cần máy Mac)
-npm run dist:apk    # Build Android app-debug.apk (cần JDK 17+ & Android SDK)
-```
-
-Chỉ cần đẩy code lên nhánh `main` (hoặc chạy tay ở tab **Actions → Build Cozy Focus** theo [`.github/workflows/build.yml`](.github/workflows/build.yml)) để GitHub tự động xuất sẵn Windows `.exe`, macOS `.dmg`/`.zip` và Android `app-debug.apk`.
+*Đặc tả kỹ thuật:* Xem [docs/SPEC.md](docs/SPEC.md).
