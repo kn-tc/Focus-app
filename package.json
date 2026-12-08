@@ -11,8 +11,8 @@
     "build:electron": "tsc -p tsconfig.electron.json",
     "build": "npm run build:renderer && npm run build:electron",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
-    "dist:win": "npm run build && electron-builder --win --x64 --config electron-builder.yml",
-    "dist:mac": "npm run build && electron-builder --mac --config electron-builder.yml",
+    "dist:win": "npm run build && electron-builder --win --x64 --config electron-builder.yml --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --config electron-builder.yml --publish never",
     "cap:sync:android": "npm run build:renderer && npx cap sync android",
     "dist:apk": "npm run cap:sync:android && cd android && gradlew assembleDebug"
   },
