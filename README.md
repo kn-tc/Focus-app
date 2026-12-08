@@ -1,5 +1,7 @@
 # Cozy Focus
 
+**English** | **[Tiếng Việt](#cozy-focus-tiếng-việt)**
+
 An **offline-first, free-to-earn** productivity desktop and mobile application combining evidence-based cognitive focus mechanics with a minimalist companion (**Bean**) and a full procedural acoustic & local music studio.
 
 - **Zero Fluff:** No ads, no real-money IAP, no login, no distracting mini-games.
@@ -52,48 +54,76 @@ An **offline-first, free-to-earn** productivity desktop and mobile application c
 
 ---
 
-## Quick Start (Development)
+## Quick Start & Building Installers
 
-**Prerequisites:** Node.js `v20+` (tested on `v24.21.0`) and `npm`.
+**Prerequisites:** Node.js `v24+` and `npm`.
 
 ```bash
-# Install dependencies
 npm install
-
-# Run Electron + Vite in development mode
-npm run dev
-
-# Typecheck renderer and electron TypeScript projects
-npm run typecheck
+npm run dev         # Run Electron + Vite in dev mode
+npm run typecheck   # Typecheck renderer + electron
+npm run dist:win    # Build Windows Setup.exe & Portable.exe in release/
+npm run dist:mac    # Build macOS .dmg & .zip (requires macOS)
+npm run dist:apk    # Build Android app-debug.apk (requires JDK 17+ & Android SDK)
 ```
+
+Push to `main` or trigger **Actions → Build Cozy Focus** in [`.github/workflows/build.yml`](.github/workflows/build.yml) to build Windows `.exe`, macOS `.dmg`/`.zip`, and Android `app-debug.apk` automatically.
 
 ---
 
-## Building Installers & Packages
+# Cozy Focus (Tiếng Việt)
 
-### Windows (`Setup.exe` & `Portable.exe`)
-```bash
-npm run dist:win
-```
-Outputs to `release/`:
-- `Cozy Focus-1.0.0-Setup.exe` (NSIS installer)
-- `Cozy Focus-1.0.0-Portable.exe` (Portable executable)
+Ứng dụng năng suất **100% offline-first, cày chay hoàn toàn miễn phí** cho desktop và mobile, kết hợp các cơ chế tập trung dựa trên khoa học nhận thức cùng người bạn đồng hành tối giản (**Bean**) và phòng thu âm thanh/nhạc offline đầy đủ.
 
-*(Note: `Sound/` is excluded via `electron-builder.yml` so local audio mixes never bloat the installers.)*
+- **Không chiêu trò:** Không quảng cáo, không nạp tiền (IAP), không cần đăng nhập, không mini-game gây xao nhãng.
+- **Đa nền tảng:** Windows (`Setup.exe` & `Portable.exe`), macOS (`.dmg` / `.zip`), và Android (`.apk` qua Capacitor).
 
-### macOS (`.dmg` & `.zip` — requires macOS)
+---
+
+## Tính Năng Chính
+
+### 1. Động Cơ Tập Trung Theo Khoa Học
+- **2 Chế độ Focus:**
+  - **Countdown (Đếm ngược):** 5–120 phút (mức nhanh `25p`, `45p`, `90p`) kèm tự động nghỉ giải lao.
+  - **Flowtime (Đếm xuôi):** Tối đa 120 phút, tự tính thời gian nghỉ tỉ lệ theo năng lượng đã làm (mặc định `1:5`, tùy chỉnh được).
+- **Nghi thức trước khi Focus:** Gắn Tag chủ đề, viết **Mục tiêu 1 dòng** (hiện lại trên Shield Overlay khi bị xao nhãng), và sổ nháp **Quick Brain Dump** để cất suy nghĩ vẩn vơ.
+- **Độ chính xác thời gian:** Đồng hồ đơn điệu (`process.hrtime.bigint()` trên desktop, xử lý ngủ/thức máy và lưu checkpoint SQLite mỗi 10s; `performance.now()` + `@capacitor/app` trên mobile).
+- **Quy tắc hủy phiên:** Miễn phạt **30 giây đầu (`GRACE`)**, **1 lượt `Mindful Abort`/ngày** và `Give Up` không làm gãy chuỗi ngày (`streak`).
+
+### 2. Deep Focus Shield & Strict Mode
+- **Windows (`appMonitorWindows.ts`):** Tiến trình nền Win32 (`GetForegroundWindow` + `QueryFullProcessImageName`, quét 1.5s, chống báo nhầm 3s) hỗ trợ chặn cả `.exe` hoặc chỉ chặn tab trình duyệt theo Regex tiêu đề, kèm hộp thoại xin quyền Admin (UAC) lần đầu.
+- **macOS (`appMonitorMac.ts`):** Giám sát app đang mở & tiêu đề tab Chrome/Safari/Edge/Brave qua AppleScript / `System Events`.
+- **Strict Mode (Kiểu 1 — Mặc định BẬT):** Tự động thu nhỏ/ẩn cửa sổ ứng dụng bị chặn (`ShowWindow(SW_MINIMIZE)` trên Windows, ẩn process trên macOS) mà **không** tắt trình duyệt hay làm mất các tab đang mở. Có thể chuyển về Soft Shield 10s trong **Settings → Deep Focus**.
+- **Mobile (`mobilePlatformApi.ts`):** Phát hiện khi người dùng rời khỏi app trong phiên tập trung qua `@capacitor/app` và `visibilitychange`.
+- **Điểm toàn vẹn tập trung (0–100):** Đo độ phân mảnh chú ý theo số lần chuyển cửa sổ và số lần vi phạm.
+
+### 3. Hệ Thống Âm Thanh & Nhạc 100% Offline (`src/core/soundEngine.ts`)
+- **8 Màu Nhiễu (Procedural Web Audio):** White, Pink, Brown, Green, Black (`<120 Hz`), Grey, Blue và Violet.
+- **5 Lớp Âm Thanh Môi Trường:** Mưa rơi cửa sổ, Lò sưởi tách tách, Sóng biển, Tiếng quán cà phê xa (không lời thoại), và Tàu đêm.
+- **Binaural Beats & Hiệu ứng nhỏ:** `14Hz Beta` / `40Hz Gamma` (`-28 dB`), tiếng đan len khi Focus và chuông Kalimba khi hoàn thành.
+- **Trình Phát Nhạc Offline 2 Tầng:**
+  - **Tầng 1 (Mặc định):** Nhạc Lo-fi Rhodes tổng hợp trực tiếp offline (`60–90 BPM` tự chỉnh + tiếng vinyl ấm).
+  - **Tầng 2:** Phát thư mục nhạc cục bộ (`.mp3`, `.ogg`, `.wav`, `.m4a`) bằng công nghệ stream Byte-Range `media://` siêu nhẹ RAM trên desktop và `URL.createObjectURL` trên mobile, hỗ trợ trộn bài & crossfade 2 giây.
+
+### 4. Bạn Đồng Hành Bean, Phòng Ốc & Thống Kê
+- **4 Phòng & 32 Nội Thất:** *Office*, *Living Room*, *Garden*, và *Café Corner* với ánh sáng tự đổi theo 5 khung giờ trong ngày, parallax nhẹ, chế độ nghỉ thở `4-4-6` và Eco Idle Mode tiết kiệm pin.
+- **Bean (`BeanActor.tsx`):** 5 trạng thái hoạt họa (`IDLE`, `KNITTING`, `SAD`, `HAPPY`, `SLEEP`), 6 màu da, 9 phụ kiện 3 lớp (`head`, `face`, `body`), cuộn len nhỏ dần khi chiếc tất dài lên.
+- **Thống Kê (`StatsModal.tsx`):** Tổng giờ Focus (Hôm nay / Tuần / Tổng), biểu đồ 7/30 ngày, phân bổ Tag, Heatmap 24 giờ vàng tập trung và lịch sử phiên.
+- **Tùy Chỉnh & Khóa Admin (`SettingsModal.tsx`):** Tự chỉnh tên Bean, thời gian Focus/Break mặc định, tỉ lệ nghỉ Flowtime, ánh sáng phòng và Lo-fi BPM. Phần chỉnh `Socks`, `Scarves`, `Streak` được khóa bằng **mã PIN Admin (`4117`)**.
+
+---
+
+## Cài Đặt & Đóng Gói Nhanh
+
+**Yêu cầu:** Node.js `v24+` và `npm`.
+
 ```bash
 npm install
-npm run dist:mac
+npm run dev         # Chạy thử Electron + Vite
+npm run typecheck   # Kiểm tra lỗi TypeScript toàn dự án
+npm run dist:win    # Đóng gói Setup.exe & Portable.exe trong release/
+npm run dist:mac    # Đóng gói macOS .dmg & .zip (cần máy Mac)
+npm run dist:apk    # Build Android app-debug.apk (cần JDK 17+ & Android SDK)
 ```
 
-### Android (`.apk` — requires JDK 17+ & Android SDK / Android Studio)
-```bash
-npm run cap:sync:android
-# Build via Gradle:
-npm run dist:apk
-# Or open ./android in Android Studio -> Build -> Build APK(s)
-```
-
-### Automated Multi-OS Builds (GitHub Actions)
-Push to `main` (or trigger manually via **Actions → Build Cozy Focus**) using [`.github/workflows/build.yml`](.github/workflows/build.yml) to build Windows `.exe`, macOS `.dmg`/`.zip`, and Android `app-debug.apk` artifacts automatically.
+Chỉ cần đẩy code lên nhánh `main` (hoặc chạy tay ở tab **Actions → Build Cozy Focus** theo [`.github/workflows/build.yml`](.github/workflows/build.yml)) để GitHub tự động xuất sẵn Windows `.exe`, macOS `.dmg`/`.zip` và Android `app-debug.apk`.
