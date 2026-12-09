@@ -145,7 +145,7 @@ Mở trang **[Releases](https://github.com/kn-tc/Focus-app/releases)** (được
    - Để phát kho nhạc `.mp3` / `.ogg` / `.wav` / `.m4a` trên máy, chuyển sang **Local Folder → Pick Folder** (stream file dung lượng lớn cực nhẹ RAM, crossfade 2 giây).
 4. **Tùy Chỉnh Không Gian & Mã Admin (`4117`):**
    - Vào **Settings (⚙️) → Personalize** để đổi tên Bean, thời gian Focus/Break mặc định, tỉ lệ Flowtime, ánh sáng phòng (`Auto` / `Dawn` / `Morning` / `Afternoon` / `Golden` / `Night`), **Hiệu Ứng Thời Tiết Động** (`Auto`, `Clear`, `Rain`, `Snow`, `Sakura Petals`, `Fireflies`), và tốc độ Lo-fi BPM.
-   - Phần chỉnh **Socks**, **Scarves**, **Streak** được khóa bằng **mã PIN Admin (`4117`)**.
+   - Phần chỉnh **Socks**, **Scarves**, **Streak** được khóa bằng **mã PIN Admin (`lam_gi_de_an_vay`)**.
 5. **Phần Thưởng, 20 Skin, 7 Phòng & Chuyển Máy:**
    - Nhận **Socks** (`1/phút` + thưởng chuỗi tối đa `+50%`) và **Scarves** (`1` mỗi block `45 phút` + `+5` khi lấp đủ 8 món mỗi phòng) để mở **7 Phòng Ấm Cúng** (*Office, Living Room, Garden, Café Corner, Cozy Library, Rainy Rooftop Loft, Sakura Courtyard*), **56 Nội Thất**, **20 Skin Bean** (6 skin gốc + **`Skin 01`–`Skin 12`** 12 Con Giáp + **`Skin 13`** Võ Sĩ + **`Skin 14`** Nhà Sư Bịt Mắt), và **9 Phụ Kiện** (`Wardrobe` / `Shop`).
    - Chuyển tiến trình sang máy khác bằng **`Portable.exe`** hoặc **Settings → Data & Backup → Export / Import JSON**.
