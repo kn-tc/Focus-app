@@ -49,6 +49,10 @@ import {
   type WindowControlAction,
 } from '../src/core/types';
 
+// Prefer discrete GPU (e.g. NVIDIA RTX) for smooth 3D WebGL & HDR Bloom rendering
+app.commandLine.appendSwitch('force_high_performance_gpu');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+
 // Register media:// as privileged before app is ready so HTML5 <audio> supports streaming & Range requests
 protocol.registerSchemesAsPrivileged([
   {
