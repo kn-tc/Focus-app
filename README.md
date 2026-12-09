@@ -12,13 +12,13 @@ An **offline-first, free-to-earn** productivity desktop and mobile application c
 ## Download & Installation Guide
 
 ### Option 1: From GitHub Releases (Recommended — No GitHub Login Needed)
-Open the **[Releases](https://github.com/kn-tc/Focus-app/releases)** page (published when a version tag like `v1.0.0` is pushed) and download the file for your device:
+Open the **[Releases](https://github.com/kn-tc/Focus-app/releases)** page (published when a version tag like `v1.1.0` is pushed) and download the file for your device:
 - **Windows:**
-  - **`Cozy Focus-1.0.0-Portable.exe`** *(No install required)* — put it in any folder (or USB/OneDrive) and double-click to run. Data is saved right beside it in `data/cozyfocus.sqlite`.
-  - **`Cozy Focus-1.0.0-Setup.exe`** *(Installer)* — double-click to install with Desktop & Start Menu shortcuts. Data is saved in `%APPDATA%/Cozy Focus/cozyfocus.sqlite`.
+  - **`Cozy Focus-1.1.0-Portable.exe`** *(No install required)* — put it in any folder (or USB/OneDrive) and double-click to run. Data is saved right beside it in `data/cozyfocus.sqlite`.
+  - **`Cozy Focus-1.1.0-Setup.exe`** *(Installer)* — double-click to install with Desktop & Start Menu shortcuts. Data is saved in `%APPDATA%/Cozy Focus/cozyfocus.sqlite`.
   - *If Windows SmartScreen appears ("Windows protected your PC"):* click **More info → Run anyway** (normal for unsigned local/open-source builds).
 - **macOS (Universal — Apple Silicon `M1–M4` & Intel `x64`):**
-  - Download **`Cozy Focus-1.0.0-universal-mac.dmg`** (single Universal build for both Apple Silicon and Intel Macs).
+  - Download **`Cozy Focus-1.1.0-universal-mac.dmg`** (single Universal build for both Apple Silicon and Intel Macs).
   - Open the `.dmg` and drag **Cozy Focus** into **Applications**.
   - *First launch on macOS Sequoia 15+ (unsigned open-source app — bypass Gatekeeper):*
     1. Open **Terminal** and clear the quarantine attribute once:
@@ -98,13 +98,13 @@ npm run dist:apk    # Build Android app-debug.apk (requires JDK 17+ & Android SD
 ## Hướng Dẫn Tải & Cài Đặt
 
 ### Cách 1: Tải Từ GitHub Releases (Khuyên Dùng — Không Cần Đăng Nhập GitHub)
-Mở trang **[Releases](https://github.com/kn-tc/Focus-app/releases)** (được tạo khi đẩy tag phiên bản như `v1.0.0`) và tải đúng file cho máy của bạn:
+Mở trang **[Releases](https://github.com/kn-tc/Focus-app/releases)** (được tạo khi đẩy tag phiên bản như `v1.1.0`) và tải đúng file cho máy của bạn:
 - **Windows:**
-  - **`Cozy Focus-1.0.0-Portable.exe`** *(Không cần cài đặt)* — đặt ở bất kỳ thư mục nào (hoặc USB/OneDrive) và nháy đúp để chạy. Dữ liệu tự lưu ngay cạnh file tại `data/cozyfocus.sqlite`.
-  - **`Cozy Focus-1.0.0-Setup.exe`** *(Bộ cài chuẩn)* — nháy đúp để cài vào máy kèm shortcut Desktop & Start Menu. Dữ liệu lưu ở `%APPDATA%/Cozy Focus/cozyfocus.sqlite`.
+  - **`Cozy Focus-1.1.0-Portable.exe`** *(Không cần cài đặt)* — đặt ở bất kỳ thư mục nào (hoặc USB/OneDrive) và nháy đúp để chạy. Dữ liệu tự lưu ngay cạnh file tại `data/cozyfocus.sqlite`.
+  - **`Cozy Focus-1.1.0-Setup.exe`** *(Bộ cài chuẩn)* — nháy đúp để cài vào máy kèm shortcut Desktop & Start Menu. Dữ liệu lưu ở `%APPDATA%/Cozy Focus/cozyfocus.sqlite`.
   - *Nếu Windows SmartScreen hiện cảnh báo ("Windows protected your PC"):* bấm **More info → Run anyway** (bình thường với app build cục bộ chưa ký chứng chỉ số).
 - **macOS (Universal — Dùng Chung Apple Silicon `M1–M4` & Intel `x64`):**
-  - Tải **`Cozy Focus-1.0.0-universal-mac.dmg`** (1 file duy nhất chạy mượt trên cả chip M và chip Intel).
+  - Tải **`Cozy Focus-1.1.0-universal-mac.dmg`** (1 file duy nhất chạy mượt trên cả chip M và chip Intel).
   - Mở file `.dmg` rồi kéo **Cozy Focus** vào thư mục **Applications**.
   - *Lần mở đầu tiên trên macOS Sequoia 15+ (app mã nguồn mở chưa ký Gatekeeper):*
     1. Mở **Terminal** và chạy lệnh gỡ cờ cách ly một lần duy nhất:
