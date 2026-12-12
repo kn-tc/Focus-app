@@ -57,9 +57,9 @@ Open the **[Releases](https://github.com/kn-tc/Focus-app/releases)** page (publi
 3. **100% Offline Sound & Music:**
    - Click **Sound** in the Top HUD to mix **8 Noise Colors**, **5 Environmental Foley layers**, **Binaural Beats** (`14Hz`/`40Hz`), and **Offline Rhodes Lo-fi** (default music mode, adjustable `60–90 BPM`).
    - To play your own `.mp3` / `.ogg` / `.wav` / `.m4a` collection, switch to **Local Folder** and click **Pick Folder** (streams large mixes with minimal RAM and 2s crossfade).
-4. **Personalize Atmosphere & Admin PIN (`4117`):**
+4. **Personalize Atmosphere & Admin PIN (`kkk`):**
    - Open **Settings (⚙️) → Personalize** to edit Bean's name, default Focus/Break minutes, Flowtime ratio, circadian lighting (`Auto` / `Dawn` / `Morning` / `Afternoon` / `Golden` / `Night`), **Animated Room Weather** (`Auto`, `Clear`, `Rain`, `Snow`, `Sakura Petals`, `Fireflies`), and Lo-fi BPM.
-   - Editing **Socks**, **Scarves**, or **Streak** manually is locked behind Admin PIN **`4117`**.
+   - Editing **Socks**, **Scarves**, or **Streak** manually is locked behind Admin PIN **`kkk`**.
 5. **Rewards, 20 Skins, 7 Cozy Rooms & Moving Devices:**
    - Earn **Socks** (`1/min` + up to `+50%` streak bonus) and **Scarves** (`1` per `45m` block + `+5` per completed 8-slot room) to unlock **7 Cozy Rooms** (*Office, Living Room, Garden, Café Corner, Cozy Library, Rainy Rooftop Loft, Sakura Courtyard*), **56 Furniture items**, **20 Bean Skins** (6 base skins + **`Skin 01`–`Skin 12`** Chinese Zodiacs + **`Skin 13`** Fighter + **`Skin 14`** Blindfolded Monk), and **9 Accessories** (`Wardrobe` / `Shop`).
    - Move progress between PCs easily by using **`Portable.exe`** or **Settings → Data & Backup → Export / Import JSON**.
@@ -143,7 +143,7 @@ Mở trang **[Releases](https://github.com/kn-tc/Focus-app/releases)** (được
 3. **Âm Thanh & Nhạc 100% Offline:**
    - Bấm nút **Sound** ở góc trên để trộn **8 Màu Nhiễu**, **5 Âm Thanh Môi Trường**, **Binaural Beats** (`14Hz`/`40Hz`), và **Offline Rhodes Lo-fi** (mặc định, chỉnh được `60–90 BPM`).
    - Để phát kho nhạc `.mp3` / `.ogg` / `.wav` / `.m4a` trên máy, chuyển sang **Local Folder → Pick Folder** (stream file dung lượng lớn cực nhẹ RAM, crossfade 2 giây).
-4. **Tùy Chỉnh Không Gian & Mã Admin (`4117`):**
+4. **Tùy Chỉnh Không Gian & Mã Admin (`kkk`):**
    - Vào **Settings (⚙️) → Personalize** để đổi tên Bean, thời gian Focus/Break mặc định, tỉ lệ Flowtime, ánh sáng phòng (`Auto` / `Dawn` / `Morning` / `Afternoon` / `Golden` / `Night`), **Hiệu Ứng Thời Tiết Động** (`Auto`, `Clear`, `Rain`, `Snow`, `Sakura Petals`, `Fireflies`), và tốc độ Lo-fi BPM.
    - Phần chỉnh **Socks**, **Scarves**, **Streak** được khóa bằng **mã PIN Admin (`lam_gi_de_an_vay`)**.
 5. **Phần Thưởng, 20 Skin, 7 Phòng & Chuyển Máy:**
